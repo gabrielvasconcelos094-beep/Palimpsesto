@@ -44,6 +44,7 @@ public class PalimpsestoWidgetsPlugin extends Plugin {
             Iterator<String> keys = variants.keys();
             Set<String> keep = new HashSet<>();
             keep.add(WidgetStore.CONFIG);
+            keep.add(WidgetStore.TODAY); // o estado de hoje não faz parte da aparência
             while (keys.hasNext()) {
                 String key = keys.next();
                 JSONObject v = variants.getJSONObject(key);
@@ -59,6 +60,12 @@ public class PalimpsestoWidgetsPlugin extends Plugin {
                 }
                 o.put("mood", writeImages(dir, gen + key + "_m", v.getJSONArray("mood"), keep));
                 o.put("actions", writeImages(dir, gen + key + "_a", v.getJSONArray("actions"), keep));
+                if (v.has("plants")) o.put("plants", writeImages(dir, gen + key + "_p", v.getJSONArray("plants"), keep));
+                if (v.has("pot")) {
+                    JSONArray pot = new JSONArray();
+                    pot.put(v.getString("pot"));
+                    o.put("pot", writeImages(dir, gen + key + "_s", pot, keep).getString(0));
+                }
                 outVariants.put(key, o);
             }
             cfg.put("variants", outVariants);
@@ -102,6 +109,28 @@ public class PalimpsestoWidgetsPlugin extends Plugin {
     static void refreshAll(Context c) {
         MoodWidgetProvider.updateAll(c);
         ShortcutsWidgetProvider.updateAll(c);
+        PlantWidgetProvider.updateAll(c);
+    }
+
+    /** Planta do dia: o app informa o resultado de hoje (ou nada) e se deve esconder (PIN). */
+    @PluginMethod
+    public void setToday(PluginCall call) {
+        try {
+            Context c = getContext();
+            File dir = WidgetStore.dir(c);
+            if (!dir.exists() && !dir.mkdirs()) throw new Exception("Não foi possível criar a pasta dos widgets.");
+            JSONObject o = new JSONObject();
+            o.put("date", call.getString("date", ""));
+            Integer level = call.getInt("level");
+            o.put("level", level == null ? JSONObject.NULL : level);
+            o.put("label", call.getString("label", ""));
+            o.put("hidden", Boolean.TRUE.equals(call.getBoolean("hidden", false)));
+            writeAtomic(new File(dir, WidgetStore.TODAY), o.toString().getBytes("UTF-8"));
+            PlantWidgetProvider.updateAll(c);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Falha ao atualizar a planta do dia: " + e.getMessage());
+        }
     }
 
     /** Lê (e consome) a ação do widget que abriu o app, se houver. */

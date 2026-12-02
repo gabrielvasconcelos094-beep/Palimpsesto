@@ -189,11 +189,71 @@ public class WidgetRenderTest {
     }
 
     /** Pré-visualizações do seletor de widgets: renders reais do tema padrão (Papel, natureza), em 3x e com fundo transparente. */
+    private void writeToday(String date, Integer level, String label, boolean hidden) throws Exception {
+        File d = WidgetStore.dir(ctx);
+        d.mkdirs();
+        String json = "{\"date\":\"" + date + "\",\"level\":" + (level == null ? "null" : level) + ",\"label\":\"" + label + "\",\"hidden\":" + hidden + "}";
+        try (FileOutputStream o = new FileOutputStream(new File(d, WidgetStore.TODAY))) {
+            o.write(json.getBytes("UTF-8"));
+        }
+    }
+
+    private static String yesterday() {
+        java.util.Calendar k = java.util.Calendar.getInstance();
+        k.add(java.util.Calendar.DAY_OF_MONTH, -1);
+        return String.format(java.util.Locale.ROOT, "%04d-%02d-%02d", k.get(java.util.Calendar.YEAR), k.get(java.util.Calendar.MONTH) + 1, k.get(java.util.Calendar.DAY_OF_MONTH));
+    }
+
+    private static String captionOf(View v) {
+        TextView t = v.findViewById(R.id.caption);
+        return t.getVisibility() == View.VISIBLE ? t.getText().toString() : null;
+    }
+
+    @Test
+    public void plantWidget_noRecordToday_showsPotNotWiltedPlant() throws Exception {
+        View small = render(WidgetRenderer.plant(ctx, size(56, 56)), 56, 56, "plant-empty-1x1");
+        assertTrue(((ImageView) small.findViewById(R.id.plant)).getDrawable() instanceof BitmapDrawable);
+        assertEquals(null, captionOf(small)); // 1×1: sem texto
+        assertTrue(small.findViewById(R.id.root).hasOnClickListeners());
+        View tall = render(WidgetRenderer.plant(ctx, size(130, 130)), 130, 130, "plant-empty-2x2");
+        assertEquals("Hoje, sem registro", captionOf(tall));
+        assertEquals("Ainda sem registro de humor hoje. Toque para registrar.", tall.findViewById(R.id.root).getContentDescription().toString());
+    }
+
+    @Test
+    public void plantWidget_todayResult_eachLevel() throws Exception {
+        String[] labels = {"Muito desagradável", "Desagradável", "Intermediário", "Agradável", "Muito agradável"};
+        for (int lv = -2; lv <= 2; lv++) {
+            writeToday(WidgetRenderer.todayKey(), lv, labels[lv + 2], false);
+            View v = render(WidgetRenderer.plant(ctx, size(130, 130)), 130, 130, "plant-level" + (lv + 2));
+            assertEquals(labels[lv + 2], captionOf(v));
+            assertEquals("Humor de hoje: " + labels[lv + 2] + ". Toque para registrar.", v.findViewById(R.id.root).getContentDescription().toString());
+            render(WidgetRenderer.plant(ctx, size(56, 56)), 56, 56, "plant-level" + (lv + 2) + "-1x1");
+        }
+    }
+
+    @Test
+    public void plantWidget_otherDay_showsPot() throws Exception {
+        writeToday(yesterday(), 2, "Muito agradável", false);
+        View v = render(WidgetRenderer.plant(ctx, size(130, 130)), 130, 130, "plant-yesterday");
+        assertEquals("Hoje, sem registro", captionOf(v)); // o dia virou: a planta de ontem não continua
+    }
+
+    @Test
+    public void plantWidget_hiddenWithPin_doesNotRevealMood() throws Exception {
+        writeToday(WidgetRenderer.todayKey(), -2, "", true);
+        View v = render(WidgetRenderer.plant(ctx, size(130, 130)), 130, 130, "plant-hidden");
+        assertEquals("Palimpsesto", captionOf(v));
+        assertEquals("Palimpsesto: registrar humor", v.findViewById(R.id.root).getContentDescription().toString());
+    }
+
     @Test
     public void zz_previews() throws Exception {
         renderIn(ctx, WidgetRenderer.mood(ctx, size(78, 330)), 330, 78, "preview-mood", 3f);
         renderIn(ctx, WidgetRenderer.shortcuts(ctx, size(78, 250)), 250, 78, "preview-shortcuts", 3f);
         renderIn(ctx, WidgetRenderer.mood(ctx, size(120, 330)), 330, 120, "preview-mood-tall", 3f);
+        writeToday(WidgetRenderer.todayKey(), 1, "Agradável", false);
+        renderIn(ctx, WidgetRenderer.plant(ctx, size(110, 110)), 110, 110, "preview-plant", 3f);
     }
 
     @Test

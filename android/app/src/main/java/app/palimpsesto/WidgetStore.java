@@ -35,6 +35,35 @@ final class WidgetStore {
         String title;
         String[] mood = new String[5];
         String[] actions = new String[2];
+        /** Plantas (família da natureza) e o vaso vazio, para o widget da planta do dia. */
+        String[] plants = new String[5];
+        String pot;
+    }
+
+    /** Estado de hoje escrito pelo app: a data, o resultado do dia (ou nada) e se deve esconder. */
+    static final class Today {
+        String date = "";
+        Integer level = null;
+        String label = "";
+        boolean hidden = false;
+    }
+
+    static final String TODAY = "today.json";
+
+    static Today loadToday(Context c) {
+        String json = readFile(new File(dir(c), TODAY));
+        Today t = new Today();
+        if (json == null) return t;
+        try {
+            JSONObject o = new JSONObject(json);
+            t.date = o.optString("date", "");
+            t.level = o.isNull("level") || !o.has("level") ? null : o.getInt("level");
+            t.label = o.optString("label", "");
+            t.hidden = o.optBoolean("hidden", false);
+        } catch (Exception e) {
+            // estado ilegível: como se não houvesse registro
+        }
+        return t;
     }
 
     static final class Config {
@@ -93,6 +122,11 @@ final class WidgetStore {
             for (int i = 0; i < 5; i++) x.mood[i] = m.getString(i);
             JSONArray a = v.getJSONArray("actions");
             for (int i = 0; i < 2; i++) x.actions[i] = a.getString(i);
+            // Plantas e vaso (1.14). Configurações antigas não têm: usa os símbolos do humor
+            // (no conjunto padrão, já são as plantas) e o vaso empacotado.
+            JSONArray p = v.optJSONArray("plants");
+            for (int i = 0; i < 5; i++) x.plants[i] = p != null && p.length() == 5 ? p.getString(i) : x.mood[i];
+            x.pot = v.optString("pot", "d_" + key + "_pot.png");
             cfg.variants.put(key, x);
         }
         return cfg.variants.isEmpty() ? null : cfg;

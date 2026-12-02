@@ -163,6 +163,29 @@ determinístico por data. Favoritas continuam tendo prioridade.
   (Nahum-Shani et al., 2018). Aqui o conteúdo é **só o que a pessoa registrou** — sem conselhos
   prontos — e o histórico pesa: o que ela avaliou como "não ajudou" naquele contexto não volta.
 
+## 11. Pensamentos de morte e autolesão (1.14)
+
+**Vale a pena?** Sim, com cuidados. Pensamentos suicidas variam muito em poucas horas — de 33% a
+47% da variação é de um momento para outro na mesma pessoa (Kleiman et al., 2017) —, então
+lembrar deles só na consulta perde muito; registrar quando aparecem dá à pessoa e a quem a
+acompanha um retrato mais fiel. Perguntar e registrar não os aumenta: com 101 pessoas e mais de
+12 mil avaliações, a frequência das perguntas não alterou a intensidade (Coppersmith et al., 2022).
+
+**O que o app não faz, de propósito.** Não pontua, não soma, não classifica risco nem diz que alguém
+está seguro. A diretriz NICE NG225 (2022) recomenda não usar ferramentas e escalas de risco para
+prever suicídio nem estratificar em baixo/médio/alto — a maioria das pessoas que morrem por suicídio
+tinha sido avaliada como de baixo risco. Por isso o apoio é sempre o mesmo, em qualquer registro.
+
+**Instrumentos validados.** A Escala Columbia (C-SSRS; Posner et al., 2011) distingue desejo de não
+existir, pensamentos suicidas inespecíficos, com método, com intenção e com plano, e comportamentos.
+É aplicada por profissionais treinados, com julgamento clínico; por isso o app usa apenas essas
+distinções como **vocabulário descritivo** para a pessoa dizer o que viveu — sem a ordem como escala
+e sem as faixas de risco. A duração opcional segue as faixas de duração da C-SSRS, de modo simplificado.
+
+**Junto do resto.** O humor, as emoções e o contexto do mesmo dia aparecem ao lado de cada registro;
+"o que ajudou" pode ir para o plano de segurança (Stanley & Brown, §3). A privacidade é reforçada:
+fora das áreas gerais do app, e no PDF só por escolha.
+
 ## O que foi avaliado e não entrou
 
 - **WHO-5 (bem-estar):** útil e curto, mas a licença atual (OMS, CC BY-NC-SA 3.0 IGO, desde
@@ -229,4 +252,10 @@ Perguntas do Mapa e apoio pessoal (1.13):
 - Martell CR, Addis ME, Jacobson NS. *Depression in Context: Strategies for Guided Action* (ativação comportamental). Norton, 2001.
 - Copeland ME. *Wellness Recovery Action Plan* (1997).
 - Nahum-Shani I et al. Just-in-time adaptive interventions (JITAIs) in mobile health. *Ann Behav Med* 2018;52:446–462.
+
+Pensamentos de morte e autolesão (1.14):
+- National Institute for Health and Care Excellence. *Self-harm: assessment, management and preventing recurrence* (NG225), 2022. https://www.nice.org.uk/guidance/ng225
+- Kleiman EM et al. Examination of real-time fluctuations in suicidal ideation and its risk factors: results from two ecological momentary assessment studies. *J Abnorm Psychol* 2017;126(6):726–738. https://doi.org/10.1037/abn0000273
+- Coppersmith DDL et al. Effect of frequent assessment of suicidal thinking on its incidence and severity: high-resolution real-time monitoring study. *Br J Psychiatry* 2022;220(1). https://dx.doi.org/10.1192/bjp.2021.97
+- Posner K et al. The Columbia–Suicide Severity Rating Scale: initial validity and internal consistency findings. *Am J Psychiatry* 2011;168:1266–1277. https://cssrs.columbia.edu/
 

@@ -183,4 +183,62 @@ final class WidgetRenderer {
         for (int i = 0; i < 3; i++) rv.setViewPadding(ICON[i], px(c, pad), px(c, pad), px(c, pad), px(c, pad));
         return rv;
     }
+
+    /** Data local de hoje, no formato do app (AAAA-MM-DD). */
+    static String todayKey() {
+        java.util.Calendar k = java.util.Calendar.getInstance();
+        return String.format(java.util.Locale.ROOT, "%04d-%02d-%02d", k.get(java.util.Calendar.YEAR), k.get(java.util.Calendar.MONTH) + 1, k.get(java.util.Calendar.DAY_OF_MONTH));
+    }
+
+    /**
+     * Planta do dia. Mostra a planta do resultado de HOJE; sem registro hoje (ou com o
+     * estado de outro dia, ou com PIN ativado), só o vaso. Nada se acumula entre os dias.
+     */
+    static RemoteViews plant(Context c, Bundle options) {
+        RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.widget_plant);
+        rv.setOnClickPendingIntent(R.id.root, action(c, "mood/new", 30));
+        WidgetStore.Config cfg = WidgetStore.load(c);
+        if (cfg == null) return rv;
+        WidgetStore.Variant v = WidgetStore.pick(c, cfg);
+        boolean organic = "organic".equals(cfg.style);
+        frame(rv, organic, v, false);
+
+        WidgetStore.Today t = WidgetStore.loadToday(c);
+        boolean has = !t.hidden && t.level != null && t.level >= -2 && t.level <= 2 && todayKey().equals(t.date);
+        int idx = has ? t.level + 2 : 2;
+        Bitmap img = WidgetStore.bitmap(c, has ? v.plants[idx] : v.pot);
+        if (img != null) rv.setImageViewBitmap(R.id.plant, img);
+
+        // Poço: tingido pela cor do nível (como no widget de humor); vazio, um tom neutro.
+        int bgColor = organic ? v.tints[0] : v.surface;
+        int tint = has ? v.moodColors[idx] : v.inkSoft;
+        rv.setInt(R.id.well, "setColorFilter", organic ? v.surface : mix(tint, bgColor, has ? 0.86f : 0.92f));
+        if (organic) {
+            rv.setViewVisibility(R.id.ring, View.GONE);
+        } else {
+            rv.setViewVisibility(R.id.ring, View.VISIBLE);
+            rv.setInt(R.id.ring, "setColorFilter", mix(tint, bgColor, has ? 0.55f : 0.7f));
+        }
+
+        int h = heightDp(options);
+        int w = widthDp(options, 56);
+        // Legenda só com altura sobrando: o nome do nível de hoje (ou que ainda não há registro).
+        boolean caption = h >= 96;
+        String text = t.hidden ? "Palimpsesto" : has ? t.label : "Hoje, sem registro";
+        rv.setViewVisibility(R.id.caption, caption ? View.VISIBLE : View.GONE);
+        rv.setTextViewText(R.id.caption, text);
+        rv.setTextColor(R.id.caption, has ? v.ink : v.inkSoft);
+        rv.setContentDescription(R.id.root, t.hidden ? "Palimpsesto: registrar humor" : has ? "Humor de hoje: " + t.label + ". Toque para registrar." : "Ainda sem registro de humor hoje. Toque para registrar.");
+
+        float availH = h - 16f - (caption ? 22f : 0f);
+        float box = Math.max(24f, Math.min(w - 16f, availH));
+        float well = Math.min(120f, box - 2f);
+        float wellPad = Math.max(1f, (box - well) / 2f);
+        float iconPad = Math.max(2f, (box - well * 0.68f) / 2f);
+        rv.setViewPadding(R.id.well, px(c, wellPad), px(c, wellPad), px(c, wellPad), px(c, wellPad));
+        rv.setViewPadding(R.id.ring, px(c, wellPad), px(c, wellPad), px(c, wellPad), px(c, wellPad));
+        rv.setViewPadding(R.id.plant, px(c, iconPad), px(c, iconPad), px(c, iconPad), px(c, iconPad));
+        return rv;
+    }
 }
+

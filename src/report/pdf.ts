@@ -24,6 +24,7 @@ import { band, history, INSTRUMENT_DEFS, item9Positive, score } from '../domain/
 import { fmtHours, sleepSummary } from '../domain/sleep';
 import { DISTORTION_LABELS, SLEEP_FACTOR_LABELS, SLEEP_QUALITY, SLEEP_TROUBLE_LABELS } from '../domain/scales';
 import { INSTRUMENTS, type Appointment } from '../domain/schema';
+import { THOUGHT_DURATION_LABELS, THOUGHT_LABELS } from '../domain/thoughts';
 import { activeMeds, agendaFor, apptTitle, currentDose, doseLabel, lastGender, medChanges, pastMeds, REQUEST_LABELS, stopText, periodLabel, whoLabel } from '../domain/care';
 import { activityStats, dayPartStats, shareBy, weekdayHighlight, weekdayStats, WEEKDAYS_FULL } from '../domain/insights';
 import { dayKey as dayStr } from '../domain/util';
@@ -219,6 +220,26 @@ export function buildReport(
         for (const n of notes.slice(-15)) text(`${fmt(n.date)} - ${n.med}: ${n.text.slice(0, 400)}`, { size: 9.5, gap: 0.6 });
       }
     }
+  }
+
+  if (sections.includes('thoughts')) {
+    const fromD = dayStr(period.from);
+    const toD = dayStr(period.to);
+    const list = data.hardThoughts.filter((x) => x.at.slice(0, 10) >= fromD && x.at.slice(0, 10) <= toD).sort((a, b) => a.at.localeCompare(b.at));
+    heading('Pensamentos de morte e autolesão');
+    text('Registros pessoais, incluídos por escolha. Descritivos: sem pontuação nem avaliação de risco.', { size: 8.5, color: soft });
+    if (!list.length) text('Nenhum registro no período.', { size: 9.5 });
+    else {
+      const dates = new Set(list.map((x) => x.at.slice(0, 10))).size;
+      text(`${list.length} registro(s) em ${dates} data(s).`, { size: 9.5, gap: 1 });
+      for (const x of list.slice(-30)) {
+        const extra = [x.duration ? THOUGHT_DURATION_LABELS[x.duration].toLowerCase() : '', x.tags.length ? `contexto: ${x.tags.join(', ')}` : '', x.helped.trim() ? `ajudou: ${x.helped.trim().slice(0, 200)}` : '']
+          .filter(Boolean)
+          .join(' - ');
+        text(`${fmt(x.at.slice(0, 10))} - ${x.kinds.map((k) => THOUGHT_LABELS[k].toLowerCase()).join('; ')}${extra ? ` - ${extra}` : ''}`, { size: 9.5, gap: 0.6 });
+      }
+    }
+    y += 1.5;
   }
 
   if (sections.includes('assessments')) {

@@ -184,4 +184,5 @@ export const COLLECTION_LABELS: Record<CollectionName, string> = {
   sleepLogs: 'Noites de sono',
   appointments: 'Consultas',
   medications: 'Medicamentos',
+  hardThoughts: 'Pensamentos de morte e autolesão',
 };

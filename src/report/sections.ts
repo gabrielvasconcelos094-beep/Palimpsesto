@@ -17,6 +17,8 @@ export const REPORT_SECTIONS = {
   sleep: 'Sono',
   agenda: 'Assuntos para a consulta',
   medications: 'Medicamentos (em uso e mudanças)',
+  /** Nunca entra por padrão: a pessoa escolhe incluir (1.14). */
+  thoughts: 'Pensamentos de morte e autolesão (registros)',
 } as const;
 export type ReportSection = keyof typeof REPORT_SECTIONS;
 export const DEFAULT_SECTIONS: ReportSection[] = ['summary', 'valence', 'oscillations', 'energy', 'emotions', 'events', 'experiences', 'strategies', 'discoveries'];

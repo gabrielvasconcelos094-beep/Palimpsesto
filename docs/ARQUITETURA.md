@@ -173,7 +173,7 @@ Regras da camada de dados:
 
 ## 6. Testes
 
-`npm run check` executa tipos, lint (oxlint) e os testes unitários (208 na versão 1.13). A
+`npm run check` executa tipos, lint (oxlint) e os testes unitários (217 na versão 1.14). A
 mesma verificação roda no GitHub Actions a cada envio (`.github/workflows/ci.yml`). Os
 testes unitários cobrem:
 - persistência, reinício, falha de escrita e nova tentativa, recuperação de arquivo corrompido,
@@ -190,7 +190,7 @@ testes unitários cobrem:
 
 Testes de interface (`e2e/*.mjs`, com o servidor de desenvolvimento em 5179): fluxos gerais,
 melhorias, gráfico em linha, widgets, estatísticas, acompanhamento, 1.9, consultas e lembretes,
-e Situações/Cartas/Descobertas/Repertório/cópias, seleção visível (`selection.mjs`) e 1.13 (`v113.mjs`). `style-snapshot.mjs` compara medidas do
+e Situações/Cartas/Descobertas/Repertório/cópias, seleção visível (`selection.mjs`), 1.13 (`v113.mjs`) e 1.14 (`v114.mjs`). Nativos: `WidgetRenderTest` (12 testes, emulador). `style-snapshot.mjs` compara medidas do
 estilo minimalista com `e2e/style-minimal-baseline.json`.
 
 ---
@@ -859,3 +859,40 @@ editar a ordem das perguntas do Mapa; aprendizado automático de quais sugestõe
   as linhas de noite e consulta seguem o estilo orgânico.
 - Os testes de interface digitam tecla por tecla nesses campos (com `fill()` o defeito do ano
   passava despercebido).
+
+## 20. Versão 1.14 — pensamentos de morte e autolesão, gráfico explorável, consulta "Durante" e planta do dia
+
+**Pensamentos de morte e autolesão (esquema 5, `hardThoughts`).** Avaliação: o app já tinha o
+aviso do item 9 do PHQ-9 e o plano de segurança, mas nada para registrar esses pensamentos
+quando aparecem e vê-los ao longo do tempo — o que a pessoa leva para a consulta. Decisões (ver
+PESQUISA.md §11): tipos descritivos inspirados nas distinções da C-SSRS (não a escala: ela é
+aplicada por profissionais treinados), duração opcional, contexto (os mesmos marcadores), o que
+ajudou e anotação. **Sem pontuação, nível ou classificação** (NICE NG225 desaconselha prever risco
+com escalas). O apoio (CVV 188, SAMU 192, plano) é o mesmo em qualquer registro; só quando a pessoa
+diz que se machucou aparece a orientação prática sobre o ferimento. "O que ajudou" pode ir para
+o passo 2 do plano de segurança. Histórico: datas por semana em 12 semanas (datas, não intensidade;
+"semana sem registro pode ser só sem registro") e o humor do mesmo dia junto de cada registro.
+Privacidade: fora do Diário, da busca, da Trajetória, das sugestões e dos widgets; no PDF só por
+escolha (desligado por padrão, inclusive no PDF da consulta). O PHQ-9 com item 9 leva ao registro.
+
+**Gráfico em linha.** Eixo de datas novo (`axisTicks`): até 14 dias, todas as datas; até 62, uma
+marquinha por dia e rótulos espaçados; mais, por mês. Arrastar o dedo na horizontal percorre os
+pontos com a linha indicadora e o selo da data acima do gráfico (o deslize vertical continua
+rolando a página); o detalhe mostra também os contextos.
+
+**Consulta: "Durante".** Terceiro momento, aberto sozinho no dia da consulta: anotação rápida com
+horário (vai para "O que foi observado" ou "Combinados"), pauta para riscar e acrescentar, o que
+foi preparado (só leitura), o gráfico desde a última consulta (carregado sob demanda) e os
+combinados anteriores; "Terminou" marca como realizada e passa para "Depois". O lembrete some
+nessa aba.
+
+**Planta do dia (widget).** `PlantWidgetProvider`: a planta do resultado de HOJE; sem registro, o
+vaso (`pot`, mesma terra das plantas); estado de outro dia → vaso; PIN ativado → vaso e
+"Palimpsesto". O app envia `setToday({date, level, label, hidden})` (gravado em `today.json`,
+preservado nas trocas de aparência). Plantas sempre da família da natureza, qualquer que seja a
+família escolhida. Os widgets existentes foram revistos em renderizações reais e mantidos.
+
+**Defeito corrigido no caminho (roteador).** Depois de "nova → <id>" (o editor salva e troca o
+endereço sem remontar), abrir "nova" de novo reaproveitava o editor anterior — e o que se digitava
+alterava o registro anterior. Cada abertura agora tem chave própria (`useScreenKey`).
+

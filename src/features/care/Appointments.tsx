@@ -7,7 +7,7 @@
  * combinado: na psicoterapia, retomar as tarefas combinadas entre sessões faz parte
  * do tratamento. Tudo opcional; são as SUAS anotações, não um prontuário.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Bell, BellOff, CalendarPlus, Check, ChevronRight, FileText, Pill, Plus } from 'lucide-react';
 import { goBack, navigate, useRoute } from '../../app/router';
 import { store, useData, useStoreState } from '../../app/store';
@@ -16,7 +16,8 @@ import { toast } from '../../app/toast';
 import { removeWithUndo } from '../../app/undo';
 import { periodPreset } from '../../domain/analytics';
 import { agendaFor, apptTime, apptTitle, lastDone, lastGender, past, REMINDER_OPTIONS, whoWithArticle, reminderTime, REQUEST_LABELS, sinceSummary, upcoming } from '../../domain/care';
-import { REQUESTS, type Appointment } from '../../domain/schema';
+import { REQUESTS, type AgendaItem, type Appointment } from '../../domain/schema';
+import { buildSeries } from '../../domain/series';
 import { fmtHours } from '../../domain/sleep';
 import { dayKey } from '../../domain/util';
 import { fmtIndex } from '../../domain/valence';
@@ -25,6 +26,9 @@ import { cancelReminder, notificationPermission, syncReminder } from '../../plat
 import { CONSULT_SECTIONS } from '../../report/sections';
 import { useTrajPeriod } from '../../app/filters';
 import { AgendaItemRow } from './AgendaItemRow';
+
+// O gráfico vem da Trajetória (carregada sob demanda): só é baixado quando se abre "Durante".
+const LineChart = lazy(() => import('../trajectory/LineChart').then((m) => ({ default: m.LineChart })));
 import { Trash2 } from 'lucide-react';
 import { resolveTokens } from '../../theme/resolve';
 import { AutoText, Field, fmtDate, Page, Section, Segmented, Toggle, useConfirm } from '../../ui/components';
@@ -227,7 +231,8 @@ function AppointmentDetail({ a }: { a: Appointment }) {
   const systemDark = useSystemDark();
   const today = dayKey(new Date());
   const { ask, node } = useConfirm();
-  const [tab, setTab] = useState<'antes' | 'depois'>(a.status === 'done' ? 'depois' : 'antes');
+  // No dia da consulta, abre direto em "Durante": anotar, riscar a pauta, mostrar o gráfico.
+  const [tab, setTab] = useState<'antes' | 'durante' | 'depois'>(a.status === 'done' ? 'depois' : a.status === 'scheduled' && a.date === today ? 'durante' : 'antes');
   const [perm, setPerm] = useState<string | null>(null);
   const [nextAt, setNextAt] = useState<Date | null>(null);
   const patch = (p: Partial<Appointment>) => store.patch('appointments', a.id, p);
@@ -242,6 +247,8 @@ function AppointmentDetail({ a }: { a: Appointment }) {
   const open = agendaFor(data.agenda, a);
   const pauta = [...open, ...data.agenda.filter((x) => x.appointmentId === a.id && x.doneAt && !open.includes(x))];
   const [newTopic, setNewTopic] = useState('');
+  // Os registros de pensamentos de morte só entram no PDF se a pessoa escolher, a cada vez.
+  const [withThoughts, setWithThoughts] = useState(false);
 
   // O lembrete acompanha data, horário, antecedência, status e o texto.
   useEffect(() => {
@@ -271,7 +278,7 @@ function AppointmentDetail({ a }: { a: Appointment }) {
     try {
       const { buildReport } = await import('../../report/pdf');
       const period = { from: new Date(from + 'T00:00:00'), to: new Date(to + 'T23:59:59.999') };
-      const bytes = buildReport(data, period, CONSULT_SECTIONS, resolveTokens({ ...data.preferences, appearance: 'light' }, systemDark), {
+      const bytes = buildReport(data, period, withThoughts ? [...CONSULT_SECTIONS, 'thoughts'] : CONSULT_SECTIONS, resolveTokens({ ...data.preferences, appearance: 'light' }, systemDark), {
         title: `Resumo para a consulta de ${apptLabel(a)}`,
         appointment: a,
       });
@@ -328,8 +335,8 @@ function AppointmentDetail({ a }: { a: Appointment }) {
           )}
         </div>
 
-        {/* Lembrete */}
-        {a.status === 'scheduled' && (
+        {/* Lembrete (não durante a consulta: lá só atrapalharia) */}
+        {a.status === 'scheduled' && tab !== 'durante' && (
           <div className="card stack">
             <div className="row" style={{ gap: 8 }}>
               {a.reminderMinutes != null ? <Bell size={18} /> : <BellOff size={18} className="faint" />}
@@ -370,11 +377,14 @@ function AppointmentDetail({ a }: { a: Appointment }) {
           onChange={setTab}
           options={[
             { value: 'antes', label: 'Antes' },
+            { value: 'durante', label: 'Durante' },
             { value: 'depois', label: 'Depois' },
           ]}
         />
 
-        {tab === 'antes' ? (
+        {tab === 'durante' ? (
+          <DuringSession a={a} prev={prev} pauta={pauta} from={from} to={to} onFinish={markDone} />
+        ) : tab === 'antes' ? (
           <>
             {prev && (prev.agreements.trim() || prev.observations.trim()) && (
               <div className="card tight small" style={{ borderLeft: '3px solid var(--comp1-ink)' }}>
@@ -467,6 +477,11 @@ function AppointmentDetail({ a }: { a: Appointment }) {
                 <ChevronRight className="chev" size={18} />
               </button>
             )}
+            {data.hardThoughts.length > 0 && (
+              <div className="list">
+                <Toggle label="Incluir os registros de pensamentos de morte e autolesão" help="Desligado por padrão. Ligue se quiser levá-los a esta consulta." checked={withThoughts} onChange={setWithThoughts} />
+              </div>
+            )}
             <button className="btn" onClick={report}>
               <FileText size={16} /> Resumo em PDF para esta consulta
             </button>
@@ -537,3 +552,125 @@ function AppointmentDetail({ a }: { a: Appointment }) {
     </Page>
   );
 }
+
+/**
+ * "Durante": a consulta acontecendo. Nada novo para preencher — reúne o que já existe:
+ * anotação rápida (vai para "O que foi observado" ou "Combinados", com o horário),
+ * a pauta para riscar, o que você preparou para dizer e o gráfico desde a última
+ * consulta, para mostrar se quiser.
+ */
+function DuringSession({ a, prev, pauta, from, to, onFinish }: { a: Appointment; prev: Appointment | undefined; pauta: AgendaItem[]; from: string; to: string; onFinish: () => void }) {
+  const data = useData();
+  const [note, setNote] = useState('');
+  const [target, setTarget] = useState<'observations' | 'agreements'>('observations');
+  const [topic, setTopic] = useState('');
+  const entries = useMemo(() => data.moodEntries.filter((m) => m.at.slice(0, 10) >= from && m.at.slice(0, 10) <= to), [data.moodEntries, from, to]);
+  const points = useMemo(() => buildSeries(entries, 'day'), [entries]);
+  const add = () => {
+    const t = note.trim();
+    if (!t) return;
+    const now = new Date();
+    const line = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} — ${t}`;
+    const cur = a[target].trim();
+    store.patch('appointments', a.id, { [target]: cur ? `${cur}\n${line}` : line });
+    setNote('');
+  };
+  const notes = [a.observations.trim() && { k: 'Observado', v: a.observations }, a.agreements.trim() && { k: 'Combinado', v: a.agreements }].filter(Boolean) as Array<{ k: string; v: string }>;
+  return (
+    <>
+      <div className="card stack" style={{ gap: 10 }}>
+        <strong>Anotar agora</strong>
+        <Segmented
+          ariaLabel="Onde anotar"
+          value={target}
+          onChange={setTarget}
+          options={[
+            { value: 'observations', label: 'O que foi dito' },
+            { value: 'agreements', label: 'Combinado' },
+          ]}
+        />
+        <AutoText value={note} onChange={setNote} placeholder={target === 'observations' ? 'Ex.: ela notou que a ansiedade aparece mais à noite' : 'Ex.: caminhar 3x na semana'} minRows={2} ariaLabel="Anotação rápida" />
+        <button className="btn primary sm" style={{ alignSelf: 'flex-start' }} disabled={!note.trim()} onClick={add}>
+          <Plus size={15} /> Anotar
+        </button>
+        {notes.map((n) => (
+          <div key={n.k} className="small" style={{ whiteSpace: 'pre-wrap' }}>
+            <span className="xs faint">{n.k}</span>
+            <div>{n.v}</div>
+          </div>
+        ))}
+        <p className="xs faint" style={{ margin: 0 }}>Fica com o horário, em “Depois”, onde dá para editar com calma.</p>
+      </div>
+
+      <Section title="Pauta" kicker="Risque o que for conversado">
+        <div className="stack" style={{ gap: 6 }}>
+          {pauta.length > 0 ? (
+            <div className="list">
+              {pauta.map((x) => (
+                <AgendaItemRow key={x.id} a={x} appointment={a} />
+              ))}
+            </div>
+          ) : (
+            <span className="small faint">Nenhum assunto em aberto.</span>
+          )}
+          <div className="row" style={{ gap: 6 }}>
+            <input className="input grow" value={topic} placeholder="Assunto que surgiu agora…" aria-label="Novo assunto" onChange={(e) => setTopic(e.target.value)} />
+            <button
+              className="btn sm"
+              disabled={!topic.trim()}
+              onClick={() => {
+                store.upsert('agenda', { text: topic.trim(), forWhom: a.forWhom === 'outro' ? 'outro' : a.forWhom });
+                setTopic('');
+              }}
+            >
+              <Plus size={15} /> Adicionar
+            </button>
+          </div>
+        </div>
+      </Section>
+
+      {(a.sinceLast.trim() || a.questions.trim()) && (
+        <Section title="O que você preparou">
+          <div className="card tight stack small" style={{ gap: 8 }}>
+            {a.sinceLast.trim() && (
+              <div style={{ whiteSpace: 'pre-wrap' }}>
+                <span className="xs faint">Como estive</span>
+                <div>{a.sinceLast}</div>
+              </div>
+            )}
+            {a.questions.trim() && (
+              <div style={{ whiteSpace: 'pre-wrap' }}>
+                <span className="xs faint">Perguntas</span>
+                <div>{a.questions}</div>
+              </div>
+            )}
+          </div>
+        </Section>
+      )}
+
+      <Section title="Humor no período" kicker={prev ? `Desde a última consulta (${fmtDate(prev.date, { short: true })})` : 'Últimos 30 dias'}>
+        {points.length ? (
+          <Suspense fallback={<div style={{ height: 220 }} />}>
+            <LineChart points={points} showMood showEnergy={false} from={from} to={to} mode="day" height={220} />
+          </Suspense>
+        ) : (
+          <p className="small muted">Nenhum registro de humor no período.</p>
+        )}
+      </Section>
+
+      {prev && prev.agreements.trim() && (
+        <div className="card tight small" style={{ borderLeft: '3px solid var(--comp1-ink)', whiteSpace: 'pre-wrap' }}>
+          <strong>Combinados da última consulta</strong>
+          <p style={{ margin: '4px 0 0' }}>{prev.agreements}</p>
+        </div>
+      )}
+
+      {a.status === 'scheduled' && (
+        <button className="btn primary block" onClick={onFinish}>
+          <Check size={16} /> Terminou: marcar como realizada
+        </button>
+      )}
+    </>
+  );
+}
+

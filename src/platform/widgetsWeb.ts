@@ -1,5 +1,5 @@
 import { WebPlugin } from '@capacitor/core';
-import type { PalimpsestoWidgetsPlugin, WidgetPayload } from './widgets';
+import type { PalimpsestoWidgetsPlugin, TodayPlant, WidgetPayload } from './widgets';
 
 /** Implementação para navegador (desenvolvimento e testes): guarda a última carga e permite simular toques. */
 export class WidgetsWeb extends WebPlugin implements Omit<PalimpsestoWidgetsPlugin, 'addListener'> {
@@ -15,6 +15,10 @@ export class WidgetsWeb extends WebPlugin implements Omit<PalimpsestoWidgetsPlug
   launch: string | null = null;
   async updateWidgets(payload: WidgetPayload) {
     this.last = payload;
+  }
+  today: TodayPlant | null = null;
+  async setToday(t: TodayPlant) {
+    this.today = t;
   }
   async consumeLaunchAction() {
     const action = this.launch;

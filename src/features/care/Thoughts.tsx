@@ -1,0 +1,331 @@
+/**
+ * Pensamentos de morte e autolesão (1.14): registrar e acompanhar ao longo do tempo,
+ * com cuidado. Ver docs/PESQUISA.md §11.
+ *
+ * - Descritivo: tipos de pensamento (inspirados nas distinções da C-SSRS), quanto durou,
+ *   o contexto, o que ajudou. Sem pontuação, sem nível de risco, sem "você está seguro(a)".
+ * - O apoio é SEMPRE o mesmo, em qualquer registro (não depende do conteúdo, para não
+ *   virar uma classificação de risco disfarçada). Só quando a pessoa diz que se machucou
+ *   aparece a orientação de cuidar do ferimento — é uma informação prática, não um nível.
+ * - Separado do resto: fora do Diário, da busca, da Trajetória, das sugestões e dos
+ *   widgets; no PDF só se a pessoa escolher.
+ */
+import { useMemo, useState } from 'react';
+import { ChevronRight, HeartHandshake, Phone, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { goBack, navigate, useRoute } from '../../app/router';
+import { store, useData } from '../../app/store';
+import { toast } from '../../app/toast';
+import { removeWithUndo } from '../../app/undo';
+import { valenceLabel } from '../../domain/scales';
+import { THOUGHT_DURATIONS, type HardThought, type ThoughtKind } from '../../domain/schema';
+import { sameDayMood, THOUGHT_DURATION_LABELS, THOUGHT_GROUPS, THOUGHT_LABELS, weeklyDays } from '../../domain/thoughts';
+import { AutoText, Field, fmtDate, MONTHS, Page, Section, useConfirm } from '../../ui/components';
+import { ContextPicker, TagList, ValenceMark } from '../../ui/pickers';
+import { nowWhen, WhenPicker, type When } from '../../ui/WhenPicker';
+import { timeLabel } from '../journal/Journal';
+
+/** Apoio fixo: o mesmo texto para qualquer registro. */
+export function CrisisSupport({ selfHarmAct = false }: { selfHarmAct?: boolean }) {
+  return (
+    <div className="card stack" style={{ gap: 10, borderLeft: '3px solid var(--danger)' }}>
+      <p style={{ margin: 0 }}>
+        <strong>Você não precisa atravessar isso sozinho(a).</strong> Se estiver difícil agora, fale com alguém.
+      </p>
+      <ul className="small" style={{ paddingLeft: 18, margin: 0, lineHeight: 1.7 }}>
+        <li>
+          <strong>CVV</strong>, 24 h e gratuito: ligue <a href="tel:188">188</a> ou converse em cvv.org.br.
+        </li>
+        <li>
+          Em perigo agora: <a href="tel:192">192</a> (SAMU) ou uma UPA ou pronto-socorro.
+        </li>
+        <li>Conte para quem te acompanha — psicóloga, psiquiatra — e, se puder, para alguém de confiança.</li>
+        {selfHarmAct && <li>Se você se machucou, cuide do ferimento e procure atendimento se ele for profundo, não parar de sangrar ou se você tomou algo: 192 ou UPA.</li>}
+      </ul>
+      <div className="row wrap" style={{ gap: 8 }}>
+        <a className="btn primary sm" href="tel:188">
+          <Phone size={14} /> Ligar para o CVV (188)
+        </a>
+        <button className="btn sm" onClick={() => navigate('/guia/plano')}>
+          <ShieldCheck size={14} /> Meu plano de segurança
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Entrada na aba Consultas, junto do plano de segurança. */
+export function ThoughtsEntry() {
+  const data = useData();
+  const last = [...data.hardThoughts].sort((a, b) => b.at.localeCompare(a.at))[0];
+  return (
+    <button className="card row" onClick={() => navigate('/guia/pensamentos')}>
+      <span className="ico-tile" aria-hidden>
+        <HeartHandshake size={18} strokeWidth={1.8} />
+      </span>
+      <div className="grow">
+        <div className="h3">Pensamentos de morte e autolesão</div>
+        <div className="small muted">{last ? `Último registro em ${fmtDate(last.at.slice(0, 10), { withYear: true })}.` : 'Um lugar reservado para registrar e acompanhar, se e quando precisar.'}</div>
+      </div>
+      <ChevronRight className="chev" size={18} />
+    </button>
+  );
+}
+
+export function ThoughtsPage() {
+  const route = useRoute();
+  const id = route.parts[2];
+  if (id) return <ThoughtEditor id={id} />;
+  return <ThoughtsHome />;
+}
+
+function ThoughtsHome() {
+  const data = useData();
+  const list = useMemo(() => [...data.hardThoughts].sort((a, b) => b.at.localeCompare(a.at)), [data.hardThoughts]);
+  const weeks = useMemo(() => weeklyDays(data.hardThoughts, new Date(), 12, data.preferences.weekStartsOn), [data.hardThoughts, data.preferences.weekStartsOn]);
+  const byMonth = new Map<string, HardThought[]>();
+  for (const x of list) byMonth.set(x.at.slice(0, 7), [...(byMonth.get(x.at.slice(0, 7)) ?? []), x]);
+  return (
+    <Page back="/guia?t=acompanhamento" noNav kicker="Cuidado" title="Pensamentos de morte e autolesão" ghost="cuidado">
+      <div className="stack lg">
+        <p className="small muted" style={{ margin: 0 }}>
+          Para registrar quando aparecerem pensamentos sobre a morte, de não querer existir, de se matar ou de se machucar — e ver, com quem te acompanha, como eles vêm e vão. É um
+          registro seu, não uma avaliação: o app não pontua nem diz se você está em risco. Fica fora do Diário, da busca, da Trajetória e dos widgets.
+        </p>
+        <CrisisSupport />
+        <button className="btn primary block" onClick={() => navigate('/guia/pensamentos/novo')}>
+          <Plus size={16} /> Registrar agora
+        </button>
+
+        {list.length > 0 && (
+          <Section title="Últimas 12 semanas" kicker="Em quantas datas houve registro">
+            <WeeksChart weeks={weeks} />
+            <p className="xs faint" style={{ margin: '8px 0 0' }}>
+              Conta datas, não intensidade. Uma semana sem registro pode ser uma semana sem esses pensamentos — ou só sem registro.
+            </p>
+          </Section>
+        )}
+
+        {[...byMonth.entries()].map(([month, items]) => (
+          <Section key={month} kicker={`${MONTHS[Number(month.slice(5, 7)) - 1]} de ${month.slice(0, 4)}`}>
+            <div className="list">
+              {items.map((x) => (
+                <ThoughtRow key={x.id} x={x} />
+              ))}
+            </div>
+          </Section>
+        ))}
+        {!list.length && <p className="small faint" style={{ margin: 0 }}>Nenhum registro ainda.</p>}
+      </div>
+    </Page>
+  );
+}
+
+function WeeksChart({ weeks }: { weeks: ReturnType<typeof weeklyDays> }) {
+  const label = weeks.map((w) => `semana de ${fmtDate(w.start, { short: true })}: ${w.thoughtDays} data(s) com pensamentos, ${w.selfHarmDays} com autolesão`).join('; ');
+  return (
+    <div className="card tight">
+      <div role="img" aria-label={label} style={{ display: 'grid', gridTemplateColumns: `repeat(${weeks.length}, 1fr)`, gap: 4, alignItems: 'end', height: 96 }}>
+        {weeks.map((w) => (
+          <div key={w.start} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 2, height: '100%' }}>
+            {w.selfHarmDays > 0 && <div style={{ height: `${(w.selfHarmDays / 7) * 100}%`, background: 'var(--accent-ink)', borderRadius: 3 }} />}
+            {w.thoughtDays > 0 && <div style={{ height: `${(w.thoughtDays / 7) * 100}%`, background: 'var(--comp1-ink)', opacity: 0.75, borderRadius: 3 }} />}
+            {!w.thoughtDays && !w.selfHarmDays && <div style={{ height: 2, background: 'var(--line)', borderRadius: 1 }} />}
+          </div>
+        ))}
+      </div>
+      <div className="row between xs faint" style={{ marginTop: 6 }}>
+        <span>{fmtDate(weeks[0].start, { short: true })}</span>
+        <span>esta semana</span>
+      </div>
+      <div className="chart-legend" style={{ marginTop: 6 }}>
+        <span>
+          <span className="level-dot" style={{ background: 'var(--comp1-ink)' }} /> pensamentos (datas)
+        </span>
+        <span>
+          <span className="level-dot" style={{ background: 'var(--accent-ink)' }} /> autolesão (datas)
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function ThoughtRow({ x }: { x: HardThought }) {
+  const data = useData();
+  const mood = sameDayMood(data.moodEntries, x.at.slice(0, 10));
+  const emo = new Map(data.emotions.map((e) => [e.id, e.label.toLowerCase()]));
+  return (
+    <button className="list-row" style={{ alignItems: 'flex-start' }} onClick={() => navigate(`/guia/pensamentos/${x.id}`)}>
+      <div className="grow">
+        <div className="xs faint">
+          {fmtDate(x.at.slice(0, 10), { weekday: true })} · {timeLabel(x.at, x.timePrecision)}
+          {x.duration ? ` · ${THOUGHT_DURATION_LABELS[x.duration].toLowerCase()}` : ''}
+        </div>
+        <div className="small" style={{ marginTop: 2 }}>
+          {x.kinds.map((k) => THOUGHT_LABELS[k]).join(' · ')}
+        </div>
+        {x.helped.trim() && <div className="xs muted" style={{ marginTop: 2 }}>O que ajudou: {x.helped.trim()}</div>}
+        {x.tags.length > 0 && (
+          <div style={{ marginTop: 6 }}>
+            <TagList tags={x.tags} />
+          </div>
+        )}
+        {mood.records > 0 && mood.result !== null && (
+          <div className="row xs muted" style={{ gap: 6, marginTop: 6 }}>
+            <ValenceMark v={mood.result} size={16} />
+            <span>
+              Humor nesse dia: {valenceLabel(mood.result, data.preferences.valenceLabels).toLowerCase()}
+              {mood.emotionIds.length ? ` · ${mood.emotionIds.map((id) => emo.get(id)).filter(Boolean).slice(0, 3).join(', ')}` : ''}
+            </span>
+          </div>
+        )}
+      </div>
+      <ChevronRight className="chev" size={18} />
+    </button>
+  );
+}
+
+type Draft = When & Pick<HardThought, 'kinds' | 'duration' | 'tags' | 'helped' | 'note'>;
+
+function ThoughtEditor({ id }: { id: string }) {
+  const data = useData();
+  const existing = id !== 'novo' ? data.hardThoughts.find((x) => x.id === id) : undefined;
+  const { ask, node } = useConfirm();
+  const [draft, setDraft] = useState<Draft>(() =>
+    existing
+      ? { at: existing.at, timePrecision: existing.timePrecision, kinds: existing.kinds, duration: existing.duration, tags: existing.tags, helped: existing.helped, note: existing.note }
+      : { ...nowWhen(), kinds: [], duration: null, tags: [], helped: '', note: '' },
+  );
+  const [saved, setSaved] = useState<HardThought | null>(null);
+  const set = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
+  const toggle = (k: ThoughtKind) => set({ kinds: draft.kinds.includes(k) ? draft.kinds.filter((x) => x !== k) : [...draft.kinds, k] });
+
+  if (id !== 'novo' && !existing && !saved)
+    return (
+      <Page back="/guia/pensamentos" noNav title="Registro não encontrado">
+        <span />
+      </Page>
+    );
+
+  // Depois de salvar: o mesmo apoio de sempre, e só então a opção de voltar.
+  if (saved)
+    return (
+      <Page back="/guia/pensamentos" noNav kicker="Registrado" title="Obrigado por registrar" ghost="cuidado">
+        <div className="stack lg">
+          <p className="small muted" style={{ margin: 0 }}>
+            Ficou guardado só neste aparelho. Levar esses registros para quem te acompanha costuma ajudar a entender quando e por que esses pensamentos aparecem.
+          </p>
+          <CrisisSupport selfHarmAct={saved.kinds.includes('autolesao')} />
+          {saved.helped.trim() && <AddToPlan text={saved.helped.trim()} />}
+          <button className="btn block" onClick={() => navigate('/guia/pensamentos', { replace: true })}>
+            Ver meus registros
+          </button>
+        </div>
+      </Page>
+    );
+
+  const save = () => {
+    const x = store.upsert('hardThoughts', { ...existing, ...draft, helped: draft.helped.trim(), note: draft.note.trim() });
+    if (existing) {
+      toast('Registro atualizado.');
+      goBack('/guia/pensamentos');
+    } else {
+      setSaved(x);
+      // A confirmação fica no endereço do registro: "Registrar" de novo abre um formulário limpo.
+      navigate(`/guia/pensamentos/${x.id}`, { replace: true });
+    }
+  };
+
+  return (
+    <Page
+      back="/guia/pensamentos"
+      noNav
+      kicker="Pensamentos de morte e autolesão"
+      title={existing ? 'Editar registro' : 'Registrar'}
+      ghost="cuidado"
+      actions={
+        existing && (
+          <button
+            className="icon-btn"
+            aria-label="Excluir registro"
+            style={{ color: 'var(--danger)' }}
+            onClick={async () => {
+              if (await ask({ title: 'Excluir este registro?', body: 'Dá para desfazer logo em seguida.', confirm: 'Excluir', danger: true })) {
+                removeWithUndo('hardThoughts', existing.id, 'Registro excluído.');
+                goBack('/guia/pensamentos');
+              }
+            }}
+          >
+            <Trash2 size={19} />
+          </button>
+        )
+      }
+    >
+      <div className="stack lg">
+        <WhenPicker value={draft} onChange={(w) => set(w)} allowNow={!existing} />
+        {THOUGHT_GROUPS.map((g) => (
+          <Field key={g.title} label={g.title} optional={g.title !== 'Pensamentos'}>
+            <div className="chips" role="group" aria-label={g.title}>
+              {g.kinds.map((k) => (
+                <button key={k} className="chip" aria-pressed={draft.kinds.includes(k)} onClick={() => toggle(k)}>
+                  {THOUGHT_LABELS[k]}
+                </button>
+              ))}
+            </div>
+          </Field>
+        ))}
+        <Field label="Quanto tempo durou" optional>
+          <div className="chips" role="group" aria-label="Duração">
+            {THOUGHT_DURATIONS.map((d) => (
+              <button key={d} className="chip" aria-pressed={draft.duration === d} onClick={() => set({ duration: draft.duration === d ? null : d })}>
+                {THOUGHT_DURATION_LABELS[d]}
+              </button>
+            ))}
+          </div>
+        </Field>
+        <Field label="Contexto" optional help="O que estava acontecendo — os mesmos marcadores do registro de humor.">
+          <ContextPicker value={draft.tags} onChange={(tags) => set({ tags })} />
+        </Field>
+        <Field label="O que ajudou ou o que você fez" optional help="Pode virar parte do seu plano de segurança.">
+          <AutoText value={draft.helped} onChange={(helped) => set({ helped })} placeholder="Ex.: liguei para minha irmã; tomei um banho; saí de casa" minRows={2} />
+        </Field>
+        <Field label="Anotação" optional>
+          <AutoText value={draft.note} onChange={(note) => set({ note })} placeholder="O que quiser lembrar ou levar para a consulta." minRows={2} />
+        </Field>
+        <button className="btn primary block" disabled={!draft.kinds.length} onClick={save}>
+          {existing ? 'Salvar alterações' : 'Salvar'}
+        </button>
+        {!draft.kinds.length && <p className="xs faint" style={{ margin: 0 }}>Marque ao menos um dos itens acima.</p>}
+        <CrisisSupport selfHarmAct={draft.kinds.includes('autolesao')} />
+      </div>
+      {node}
+    </Page>
+  );
+}
+
+/** Leva "o que ajudou" para o passo 2 do plano de segurança (o que posso fazer sozinho). */
+function AddToPlan({ text }: { text: string }) {
+  const data = useData();
+  const plan = data.safetyPlans[0];
+  const already = !!plan?.copingAlone.some((l) => l.trim().toLowerCase() === text.toLowerCase());
+  const [done, setDone] = useState(already);
+  if (done) return <p className="xs muted" style={{ margin: 0 }}>“{text}” está no seu plano de segurança.</p>;
+  return (
+    <div className="card tight row" style={{ gap: 10 }}>
+      <div className="grow small">
+        Levar “{text}” para o seu plano de segurança, em “o que posso fazer sozinho(a)”?
+      </div>
+      <button
+        className="btn sm"
+        onClick={() => {
+          if (plan) store.patch('safetyPlans', plan.id, { copingAlone: [...plan.copingAlone, text].slice(0, 30) });
+          else store.upsert('safetyPlans', { copingAlone: [text] });
+          setDone(true);
+          toast('Acrescentado ao plano de segurança.');
+        }}
+      >
+        Acrescentar
+      </button>
+    </div>
+  );
+}
+

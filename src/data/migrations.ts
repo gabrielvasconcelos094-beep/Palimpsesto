@@ -96,6 +96,11 @@ export const MIGRATIONS: Record<number, Migration> = {
       doses: (m.doses ?? []).map((x: any) => ({ ...x, doseUnknown: x.doseUnknown ?? false })),
     })),
   }),
+  /**
+   * 4 → 5
+   * Nova coleção `hardThoughts` (pensamentos de morte e autolesão), vazia. Nada muda nos dados.
+   */
+  4: (d) => ({ ...d, schemaVersion: 5, hardThoughts: d.hardThoughts ?? [] }),
 };
 
 export class NewerSchemaError extends Error {

@@ -1,0 +1,72 @@
+/**
+ * Pensamentos de morte e autolesão: rótulos e resumos DESCRITIVOS.
+ *
+ * O que este módulo nunca faz: somar, pontuar, ordenar por gravidade, classificar risco
+ * ou mudar o que é mostrado conforme o conteúdo. Pensamentos suicidas variam muito em
+ * poucas horas (Kleiman et al., 2017); um registro isolado não diz se alguém está seguro.
+ * Registrar com frequência não aumenta esses pensamentos (Coppersmith et al., 2022).
+ */
+import type { HardThought, MoodEntry, ThoughtKind } from './schema';
+import { addDays, dayKey, startOfWeek } from './util';
+import { dayResult } from './valence';
+
+export const THOUGHT_LABELS: Record<ThoughtKind, string> = {
+  morte: 'Pensei sobre a morte',
+  nao_existir: 'Desejei não existir ou não acordar',
+  suicidio: 'Pensei em me matar',
+  como: 'Pensei em como faria',
+  intencao: 'Senti vontade de agir',
+  autolesao_vontade: 'Tive vontade de me machucar',
+  autolesao: 'Me machuquei',
+};
+/** Dois grupos só para organizar a tela; a ordem não é uma escala. */
+export const THOUGHT_GROUPS: Array<{ title: string; kinds: ThoughtKind[] }> = [
+  { title: 'Pensamentos', kinds: ['morte', 'nao_existir', 'suicidio', 'como', 'intencao'] },
+  { title: 'Autolesão', kinds: ['autolesao_vontade', 'autolesao'] },
+];
+export const THOUGHT_DURATION_LABELS = {
+  instantes: 'Instantes',
+  menos_1h: 'Menos de 1 hora',
+  horas: 'Algumas horas',
+  maior_parte: 'A maior parte do dia',
+} as const;
+
+export const isSelfHarm = (k: ThoughtKind) => k === 'autolesao_vontade' || k === 'autolesao';
+
+export interface ThoughtWeek {
+  /** Início da semana (AAAA-MM-DD). */
+  start: string;
+  /** Datas com algum registro de pensamentos (de morte, de não existir, suicidas). */
+  thoughtDays: number;
+  /** Datas com algum registro de autolesão (vontade ou ato). */
+  selfHarmDays: number;
+}
+
+/**
+ * Por semana: em quantas DATAS houve registro de cada grupo. Contar datas (e não
+ * registros) evita que um dia com muitos registros pese mais — e não há pontuação.
+ */
+export function weeklyDays(list: HardThought[], today: Date, weeks = 12, weekStartsOn: 0 | 1 = 1): ThoughtWeek[] {
+  const first = startOfWeek(addDays(today, -7 * (weeks - 1)), weekStartsOn);
+  const out: ThoughtWeek[] = [];
+  for (let w = 0; w < weeks; w++) {
+    const s = addDays(first, 7 * w);
+    const from = dayKey(s);
+    const to = dayKey(addDays(s, 6));
+    const inWeek = list.filter((x) => x.at.slice(0, 10) >= from && x.at.slice(0, 10) <= to);
+    const days = (pred: (x: HardThought) => boolean) => new Set(inWeek.filter(pred).map((x) => x.at.slice(0, 10))).size;
+    out.push({ start: from, thoughtDays: days((x) => x.kinds.some((k) => !isSelfHarm(k))), selfHarmDays: days((x) => x.kinds.some(isSelfHarm)) });
+  }
+  return out;
+}
+
+/** O humor registrado na mesma data: resultado do dia (a regra do calendário), emoções e contextos. */
+export function sameDayMood(entries: MoodEntry[], date: string) {
+  const list = entries.filter((m) => m.at.slice(0, 10) === date);
+  return {
+    records: list.length,
+    result: dayResult(list.map((m) => m.valence)),
+    emotionIds: [...new Set(list.flatMap((m) => m.emotionIds))],
+    tags: [...new Set(list.flatMap((m) => m.tags))],
+  };
+}

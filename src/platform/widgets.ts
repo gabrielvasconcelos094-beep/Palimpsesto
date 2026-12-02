@@ -15,6 +15,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { Preferences } from '../domain/schema';
 import { valenceLabel, VALENCE_VALUES } from '../domain/scales';
 import { resolveTokens } from '../theme/resolve';
+import { dayResult } from '../domain/valence';
 import type { Tokens } from '../theme/tokens';
 import { MoodSymbol, NATURE_LEVEL_COLORS, type SymbolSet } from '../ui/symbols';
 
@@ -34,6 +35,10 @@ export interface WidgetVariant {
   mood: string[];
   /** PNG em base64: experiência e acontecimento. */
   actions: string[];
+  /** PNG em base64: as cinco plantas (sempre a família da natureza) para o widget da planta do dia. */
+  plants: string[];
+  /** PNG em base64: o vaso só com terra — sem registro hoje (ausência não é humor ruim). */
+  pot: string;
 }
 
 export interface WidgetPayload {
@@ -129,7 +134,39 @@ async function variantFor(t: Tokens, set: SymbolSet, organic: boolean, raster: R
     tints: [...t.tints],
     mood: await Promise.all(VALENCE_VALUES.map(mk)),
     actions: [await raster({ svg: await lucideSvg(Feather, t.primaryInk) }, ICON_PX), await raster({ svg: await lucideSvg(Flag, t.primaryInk) }, ICON_PX)],
+    plants: await Promise.all(VALENCE_VALUES.map(async (v) => raster({ svg: await symbolSvg('nature', v, mood, t.surface) }, ICON_PX))),
+    pot: await raster({ svg: potSvg(t.inkSoft) }, ICON_PX),
   };
+}
+
+/** O vaso vazio: o mesmo monte de terra das plantas da natureza, com uma semente. */
+export function potSvg(ink: string, size = ICON_PX): string {
+  return `<svg ${XMLNS} width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><path d="M4.6 21.6C6.6 19.7 17.4 19.7 19.4 21.6Z" fill="#D6BFA9" fill-opacity="0.85"/><path d="M4.2 21.6H19.8" stroke="${ink}" stroke-opacity="0.45" stroke-width="1.2" stroke-linecap="round"/><ellipse cx="12" cy="19.9" rx="0.9" ry="0.6" fill="#8A6A4F"/></svg>`;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Planta do dia                                                             */
+/* ------------------------------------------------------------------------ */
+export interface TodayPlant {
+  /** Data a que o estado se refere (AAAA-MM-DD); o widget ignora se não for hoje. */
+  date: string;
+  /** Resultado do dia (−2…+2) ou null sem registro. */
+  level: number | null;
+  /** Rótulo do nível (nomes da escala da pessoa). */
+  label: string;
+  /** Com PIN ativado: o widget não mostra o humor. */
+  hidden: boolean;
+}
+
+/** O estado da planta do dia: resultado de hoje pela regra do calendário; nada acumulado. */
+export function todayPlant(entries: Array<{ at: string; valence: number }>, today: string, labels: Preferences['valenceLabels'], hidden: boolean): TodayPlant {
+  const level = dayResult(entries.filter((m) => m.at.slice(0, 10) === today).map((m) => m.valence));
+  return { date: today, level: hidden ? null : level, label: !hidden && level !== null ? valenceLabel(level, labels) : '', hidden };
+}
+
+export async function syncToday(t: TodayPlant): Promise<void> {
+  if (import.meta.env.DEV) (window as any).__widgetToday = t;
+  if (Capacitor.isNativePlatform() || import.meta.env.DEV) await Widgets.setToday(t);
 }
 
 export async function buildWidgetPayload(prefs: Preferences, raster: Rasterizer = canvasRasterizer): Promise<WidgetPayload> {
@@ -165,6 +202,7 @@ export function widgetAppearanceKey(prefs: Preferences): string {
 /* ------------------------------------------------------------------------ */
 export interface PalimpsestoWidgetsPlugin {
   updateWidgets(payload: WidgetPayload): Promise<void>;
+  setToday(t: TodayPlant): Promise<void>;
   consumeLaunchAction(): Promise<{ action: string | null }>;
   addListener(event: 'widgetAction', fn: (e: { action: string }) => void): Promise<{ remove: () => Promise<void> }>;
 }

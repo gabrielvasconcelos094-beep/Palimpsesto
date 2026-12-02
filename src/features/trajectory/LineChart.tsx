@@ -14,17 +14,18 @@ import { navigate } from '../../app/router';
 import { useData } from '../../app/store';
 import { energyLabel, valenceLabel } from '../../domain/scales';
 import { dayKey } from '../../domain/util';
-import { gapCount, segments, timeTicks, type SeriesMode, type SeriesPoint } from '../../domain/series';
-import { fmtDate, MONTHS_SHORT } from '../../ui/components';
-import { EnergyBars, ValenceMark } from '../../ui/pickers';
+import { axisTicks, gapCount, segments, type SeriesMode, type SeriesPoint } from '../../domain/series';
+import { fmtDate } from '../../ui/components';
+import { EnergyBars, TagList, ValenceMark } from '../../ui/pickers';
 import { MoodSymbol } from '../../ui/symbols';
 import { timeLabel } from '../journal/Journal';
 
 const W = 360;
 const ML = 28;
 const MR = 28;
-const MT = 12;
-const MB = 24;
+// Margem de cima com espaço para o selo da data do ponto selecionado (fora da área dos pontos).
+const MT = 26;
+const MB = 34;
 
 export interface LineChartProps {
   points: SeriesPoint[];
@@ -53,7 +54,7 @@ export function LineChart(props: LineChartProps) {
   const gid = 'lc' + uid.replace(/[^a-zA-Z0-9_-]/g, '');
   const svgRef = useRef<SVGSVGElement>(null);
   const [sel, setSel] = useState<number | null>(null);
-  const H = props.height ?? 220;
+  const H = props.height ?? 244;
   const plotW = W - ML - MR;
   const plotH = H - MT - MB;
 
@@ -66,7 +67,8 @@ export function LineChart(props: LineChartProps) {
   const moodSegs = useMemo(() => (props.showMood ? segments(visible, 'mood') : []), [visible, props.showMood]);
   const energySegs = useMemo(() => (props.showEnergy ? segments(visible, 'energy') : []), [visible, props.showEnergy]);
   const dense = visible.length > 80;
-  const ticks = useMemo(() => timeTicks(fromMs, toMs, 5), [fromMs, toMs]);
+  const ticks = useMemo(() => axisTicks(fromMs, toMs), [fromMs, toMs]);
+  const dragging = useRef(false);
   const selected = sel !== null ? visible[sel] : null;
 
   const path = (seg: ReturnType<typeof segments>[number]) => seg.points.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join(' ');
@@ -109,8 +111,15 @@ export function LineChart(props: LineChartProps) {
         aria-label={desc}
         tabIndex={0}
         onKeyDown={onKey}
-        onPointerDown={(e) => nearest(e.clientX)}
-        onPointerMove={(e) => e.pointerType === 'mouse' && nearest(e.clientX)}
+        // Tocar seleciona; arrastar na horizontal percorre os pontos (o deslize vertical continua rolando a página).
+        onPointerDown={(e) => {
+          dragging.current = true;
+          nearest(e.clientX);
+        }}
+        onPointerMove={(e) => (dragging.current || e.pointerType === 'mouse') && nearest(e.clientX)}
+        onPointerUp={() => (dragging.current = false)}
+        onPointerCancel={() => (dragging.current = false)}
+        onPointerLeave={() => (dragging.current = false)}
         style={{ touchAction: 'pan-y', display: 'block', outlineOffset: 2 }}
       >
         <title id={`${uid}-t`}>{desc}</title>
@@ -153,14 +162,21 @@ export function LineChart(props: LineChartProps) {
             )}
           </g>
         ))}
-        {ticks.map((t) => {
-          const d = new Date(t);
+        {ticks.map((k) => {
+          const isSel = selected !== null && selected.day === dayKey(new Date(k.t));
           return (
-            <g key={t}>
-              <line x1={x(t)} x2={x(t)} y1={H - MB} y2={H - MB + 4} stroke="var(--line-strong)" />
-              <text x={x(t)} y={H - 6} textAnchor="middle" fontSize={10} fill="var(--ink-faint)">
-                {d.getDate()} {MONTHS_SHORT[d.getMonth()]}
-              </text>
+            <g key={k.t}>
+              <line x1={x(k.t)} x2={x(k.t)} y1={H - MB} y2={H - MB + (k.label ? 4 : 2.5)} stroke="var(--line-strong)" />
+              {k.label && (
+                <text x={x(k.t)} y={H - MB + 14} textAnchor="middle" fontSize={10} fontWeight={isSel ? 700 : 400} fill={isSel ? 'var(--ink)' : 'var(--ink-faint)'}>
+                  {k.label}
+                </text>
+              )}
+              {k.sub && (
+                <text x={x(k.t)} y={H - MB + 26} textAnchor="middle" fontSize={9} fill="var(--ink-faint)">
+                  {k.sub}
+                </text>
+              )}
             </g>
           );
         })}
@@ -199,7 +215,14 @@ export function LineChart(props: LineChartProps) {
         {/* seleção */}
         {selected && (
           <g pointerEvents="none">
-            <line x1={x(selected.t)} x2={x(selected.t)} y1={MT} y2={H - MB} stroke="var(--ink-soft)" strokeWidth={1} strokeDasharray="3 3" />
+            <line x1={x(selected.t)} x2={x(selected.t)} y1={17} y2={H - MB} stroke="var(--ink-soft)" strokeWidth={1} strokeDasharray="3 3" />
+            {/* a data do ponto, no topo da linha indicadora */}
+            <g transform={`translate(${Math.min(W - MR - 26, Math.max(ML + 26, x(selected.t)))} 3)`}>
+              <rect x={-26} y={-1} width={52} height={15} rx={7.5} fill="var(--ink)" />
+              <text x={0} y={10} textAnchor="middle" fontSize={9.5} fontWeight={600} fill="var(--bg)">
+                {fmtDate(selected.day, { short: true }).replace(/ de /g, ' ')}
+              </text>
+            </g>
             {props.showEnergy && selected.energy !== null && (
               <rect x={x(selected.t) - 5} y={y(selected.energy) - 5} width={10} height={10} rx={2} fill="var(--comp1-ink)" stroke="var(--surface)" strokeWidth={2} />
             )}
@@ -280,6 +303,11 @@ export function LineChart(props: LineChartProps) {
                   .join(', ')}
               </div>
             )}
+            {(() => {
+              // Contextos marcados nos registros deste ponto.
+              const tags = [...new Set(data.moodEntries.filter((m) => selected.ids.includes(m.id)).flatMap((m) => m.tags))];
+              return tags.length > 0 && <TagList tags={tags} />;
+            })()}
             {selected.records > 1 && (
               <div className="list" aria-label="Registros desta data">
                 {data.moodEntries
@@ -314,7 +342,7 @@ export function LineChart(props: LineChartProps) {
           </div>
         ) : (
           <p className="small muted" style={{ margin: 0 }}>
-            Toque no gráfico (ou use as setas do teclado) para ver um ponto. {props.mode === 'day' ? 'Cada ponto é o resultado da data: a média dos registros arredondada ao nível mais próximo.' : 'Cada ponto é um registro.'}
+            Toque no gráfico ou arraste o dedo na horizontal para percorrer os pontos (ou use as setas do teclado). {props.mode === 'day' ? 'Cada ponto é o resultado da data: a média dos registros arredondada ao nível mais próximo.' : 'Cada ponto é um registro.'}
           </p>
         )}
       </div>

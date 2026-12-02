@@ -23,7 +23,7 @@
  */
 import { z } from 'zod';
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 /**
  * Remove a assinatura de índice que `looseObject` acrescenta ao tipo, mantendo
@@ -490,6 +490,33 @@ export const MedicationSchema = z.looseObject({
 });
 export type Medication = Known<z.infer<typeof MedicationSchema>>;
 
+/**
+ * Pensamentos de morte, de não existir, suicidas e de autolesão (esquema 5, app 1.14).
+ *
+ * Os tipos seguem as DISTINÇÕES descritivas usadas na clínica (inspiradas na Escala
+ * Columbia, C-SSRS: desejo de não existir, pensar em se matar, pensar em como, intenção;
+ * e autolesão). NÃO é a escala: não há pontuação, nível nem classificação de risco —
+ * diretrizes recentes (NICE NG225, 2022) desaconselham prever risco com escalas.
+ * Ficam fora do Diário, da busca, da Trajetória, das sugestões e dos widgets.
+ */
+export const THOUGHT_KINDS = ['morte', 'nao_existir', 'suicidio', 'como', 'intencao', 'autolesao_vontade', 'autolesao'] as const;
+export type ThoughtKind = (typeof THOUGHT_KINDS)[number];
+/** Quanto tempo durou (inspirado nas faixas de duração da C-SSRS), opcional. */
+export const THOUGHT_DURATIONS = ['instantes', 'menos_1h', 'horas', 'maior_parte'] as const;
+export const HardThoughtSchema = z.looseObject({
+  ...base,
+  at: localAt,
+  timePrecision,
+  kinds: z.array(z.enum(THOUGHT_KINDS)).min(1).max(THOUGHT_KINDS.length),
+  duration: z.enum(THOUGHT_DURATIONS).nullable().default(null),
+  /** Contexto: os mesmos marcadores do registro de humor. */
+  tags,
+  /** O que ajudou ou o que você fez. */
+  helped: text(4000).default(''),
+  note: text().default(''),
+});
+export type HardThought = Known<z.infer<typeof HardThoughtSchema>>;
+
 const lines = z.array(z.string().max(500)).max(30).default([]);
 /** Plano de segurança (modelo Stanley-Brown). Há no máximo um. */
 export const SafetyPlanSchema = z.looseObject({
@@ -590,6 +617,7 @@ export const COLLECTIONS = [
   'sleepLogs',
   'appointments',
   'medications',
+  'hardThoughts',
 ] as const;
 export type CollectionName = (typeof COLLECTIONS)[number];
 
@@ -613,6 +641,7 @@ export const CollectionSchemas = {
   sleepLogs: SleepLogSchema,
   appointments: AppointmentSchema,
   medications: MedicationSchema,
+  hardThoughts: HardThoughtSchema,
 } as const;
 
 export type EntityOf<C extends CollectionName> = Known<z.infer<(typeof CollectionSchemas)[C]>>;
@@ -638,6 +667,7 @@ export const AppDataSchema = z.looseObject({
   sleepLogs: z.array(SleepLogSchema).default([]),
   appointments: z.array(AppointmentSchema).default([]),
   medications: z.array(MedicationSchema).default([]),
+  hardThoughts: z.array(HardThoughtSchema).default([]),
   preferences: PreferencesSchema.default(PreferencesSchema.parse({})),
 });
 export type AppData = Known<z.infer<typeof AppDataSchema>>;

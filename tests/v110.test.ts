@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION } from '../src/domain/schema';
 import { describe, expect, it } from 'vitest';
 import { apptTitle, reminderText, whoLabel, whoWithArticle } from '../src/domain/care';
 import { CHART_PALETTES } from '../src/theme/chartPalettes';
@@ -6,7 +7,7 @@ import { PRESET_THEMES } from '../src/theme/presets';
 import { resolveTokens } from '../src/theme/resolve';
 import { AppDataSchema } from '../src/domain/schema';
 
-const prefs = (o: any = {}) => ({ ...AppDataSchema.parse({ schemaVersion: 4 }).preferences, ...o });
+const prefs = (o: any = {}) => ({ ...AppDataSchema.parse({ schemaVersion: SCHEMA_VERSION }).preferences, ...o });
 
 describe('nomenclatura: quem atende, não a área', () => {
   it('psiquiatra, psicóloga, psicólogo', () => {

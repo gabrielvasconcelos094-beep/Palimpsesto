@@ -8,9 +8,11 @@ import { dismissToast, useToast } from './app/toast';
 import { AssessmentPage, SafetyPlanPage } from './features/care/Care';
 import { AppointmentPage } from './features/care/Appointments';
 import { MedicationPage } from './features/care/Medications';
+import { ThoughtsPage } from './features/care/Thoughts';
 import { exitApp, onAppPause, onAppResume, onBackButton } from './platform/lifecycle';
 import { clearExportCache, setPrivacyScreen } from './platform/native';
-import { syncWidgets, widgetAppearanceKey, Widgets } from './platform/widgets';
+import { syncToday, syncWidgets, todayPlant, widgetAppearanceKey, Widgets } from './platform/widgets';
+import { dayKey } from './domain/util';
 import { onReminderTap, remindersKey, syncAllReminders } from './platform/reminders';
 import { routeForWidgetAction } from './app/widgetActions';
 import { Today } from './features/today/Today';
@@ -77,6 +79,7 @@ function Screen() {
       if (b === 'carta') return <LetterPage />;
       if (b === 'questionario') return <AssessmentPage />;
       if (b === 'plano') return <SafetyPlanPage />;
+      if (b === 'pensamentos') return <ThoughtsPage />;
       if (b === 'consulta') return <AppointmentPage />;
       if (b === 'remedio') return <MedicationPage />;
       if (b === 'emocoes') return <EmotionsListPage />;
@@ -125,12 +128,16 @@ function BottomNav() {
  * editor novo (/nova) passa a ter id (/<id>) — assim o editor não é remontado.
  */
 function useScreenKey(route: ReturnType<typeof useRoute>) {
-  const ref = useRef<{ path: string; key: string }>({ path: route.path, key: route.path });
+  const ref = useRef<{ path: string; key: string; n: number }>({ path: route.path, key: route.path, n: 0 });
   if (route.path !== ref.current.path) {
     const prevParts = ref.current.path.split('/').filter(Boolean);
     const wasNew = /^(nova|novo)$/.test(prevParts[prevParts.length - 1] ?? '');
     const sameKind = prevParts.slice(0, -1).join('/') === route.parts.slice(0, -1).join('/');
-    ref.current = { path: route.path, key: route.replaced && wasNew && sameKind ? ref.current.key : route.path };
+    const keep = route.replaced && wasNew && sameKind;
+    // Cada abertura ganha uma chave própria: depois de "nova → <id>" (mesma chave), abrir
+    // "nova" de novo precisa remontar o editor, e não reaproveitar o que acabou de ser salvo.
+    const n = ref.current.n + 1;
+    ref.current = { path: route.path, key: keep ? ref.current.key : `${route.path}#${n}`, n };
   }
   return ref.current.key;
 }
@@ -168,6 +175,16 @@ export function App() {
     const t = setTimeout(() => void syncWidgets(prefsRef.current).catch(() => {}), 500);
     return () => clearTimeout(t);
   }, [st.ready, appearanceKey]);
+
+  // Widget da planta do dia: o resultado de hoje (ou nada), escondido com PIN ativado.
+  const [dayTick, setDayTick] = useState(() => dayKey(new Date()));
+  const plant = st.ready ? todayPlant(st.data.moodEntries, dayTick, st.data.preferences.valenceLabels, st.device.lock.enabled) : null;
+  const plantKey = plant ? JSON.stringify(plant) : '';
+  useEffect(() => {
+    if (!plant) return;
+    const t = setTimeout(() => void syncToday(plant).catch(() => {}), 300);
+    return () => clearTimeout(t);
+  }, [plantKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Lembretes de consulta: abre a consulta ao tocar e mantém as notificações agendadas
   // iguais às consultas — ao abrir e sempre que elas mudarem por qualquer caminho
@@ -211,6 +228,7 @@ export function App() {
       hiddenAt.current = Date.now();
     });
     const offResume = onAppResume(() => {
+      setDayTick(dayKey(new Date())); // o dia pode ter virado com o app em segundo plano
       const l = lockRef.current;
       if (l.enabled && hiddenAt.current !== null && Date.now() - hiddenAt.current >= l.timeoutSec * 1000) setLocked(true);
       hiddenAt.current = null;

@@ -42,10 +42,13 @@ Toque e segure na tela inicial → *Widgets* → *Palimpsesto*:
   símbolos, em qualquer tamanho.
 - **Atalhos (3×1, redimensionável):** três tiles pastel só com ícones — humor, experiência e
   acontecimento; cada um abre a tela de criação correspondente.
+- **Planta do dia (1×1, redimensionável):** a planta do seu humor de **hoje** (a mesma regra do
+  calendário). Sem registro hoje, só o vaso com terra — ausência não é humor ruim — e nada se
+  acumula de um dia para o outro. Com PIN ativado, mostra só o vaso. Tocar abre o registro.
 
 Seguem o tema (claro/escuro), o estilo visual e os símbolos escolhidos, funcionam com o app
 fechado e se atualizam quando essas escolhas mudam. Com PIN ativado, o toque leva primeiro à
-tela de bloqueio. Os widgets mostram só símbolos — nenhum registro. Os nomes dos níveis ficam disponíveis
+tela de bloqueio. Humor e atalhos mostram só símbolos; a planta do dia mostra o resultado de hoje (exceto com PIN). Os nomes dos níveis ficam disponíveis
 para leitores de tela.
 Detalhes técnicos em [docs/ARQUITETURA.md](docs/ARQUITETURA.md) (seção 8).
 
@@ -56,7 +59,7 @@ Requisitos: Node 20+; para o APK, JDK 21 e Android SDK (plataforma 36, build-too
 ```bash
 npm install
 npm run dev          # app no navegador (http://localhost:5173), dados no IndexedDB
-npm test             # 208 testes (Vitest)
+npm test             # 217 testes (Vitest)
 npm run typecheck
 npm run lint         # oxlint
 npm run check        # tipos + lint + testes (o mesmo que o CI)

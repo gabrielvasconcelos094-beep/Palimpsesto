@@ -56,7 +56,7 @@ essa verificação, mas continua validando o esquema.
 - `payload` decifrado é **exatamente** o arquivo simples da seção 1 (texto UTF-8).
 - Senha errada e arquivo adulterado produzem o mesmo erro (GCM não distingue os casos).
 
-## 3. Conteúdo de `data` (esquema 4)
+## 3. Conteúdo de `data` (esquema 5)
 
 Todas as entidades têm `id` (UUID), `createdAt` e `updatedAt` (ISO 8601, instantes em UTC:
 quando o registro foi escrito e alterado). Relações são feitas **por id**, nunca por texto.
@@ -93,6 +93,7 @@ Datas "de calendário" usam `YYYY-MM-DD`.
 | `sleepLogs` | Sono (esquema 3): **no máximo uma noite por data**. `date` = manhã em que a noite terminou; `hours` (0–24 ou `null`), `quality` (1–5 ou `null`), `troubles` (`onset`, `awakenings`, `early`, `nightmares`), `factors` (o que pode ter atrapalhado, 1.9), `note` | — |
 | `appointments` | Consultas (1.8): `date`, `time`, `forWhom` (`psiquiatria`, `psicologia`, `outro`), `professionalGender` (`f`, `m` ou `null`; 1.10), `professional`, `place`, `status` (`scheduled`, `done`, `canceled`), `reminderMinutes` (ou `null`), `reminderShowsType`, antes: `sinceLast`, `questions`, `requests` (`receita`, `atestado`, `exames`, `relatorio`, `outro`); depois: `observations`, `agreements` | — |
 | `medications` | Medicamentos (1.8; esquema 4): `name`, `purpose`, `prescriber`, `startDate` (data aproximada — `AAAA-MM-DD`, `AAAA-MM` ou `AAAA` — ou `null` = não se lembra), `endDate` (data aproximada; `null` = em uso, ou parou sem lembrar quando), `endUnknown` (`true` = parou, data desconhecida), `stopReason` (`efeitos`, `sem_efeito`, `melhora`, `troca`, `custo`, `outro`, `nao_lembra`; `null` = não informado), `stopNote` (observações sobre a interrupção), `doses` (histórico: `date` aproximada ou `null`, `dose`, `doseUnknown`, `schedule`, `note`; a primeira é a inicial, a última a atual), `notes` (observações datadas) | — |
+| `hardThoughts` | Pensamentos de morte e autolesão (1.14; esquema 5): `at`, `timePrecision`, `kinds` (ao menos um de `morte`, `nao_existir`, `suicidio`, `como`, `intencao`, `autolesao_vontade`, `autolesao`), `duration` (`instantes`, `menos_1h`, `horas`, `maior_parte` ou `null`), `tags`, `helped`, `note`. Descritivo: sem pontuação nem nível. | — |
 | `assessments` | Questionários respondidos (1.6): `instrument` (`phq9`, `gad7`), `date` (AAAA-MM-DD), `answers` (0–3 por item; 9 no PHQ-9, 7 no GAD-7), `difficulty` (0–3 ou `null`), `note` | — |
 | `agenda` | Assuntos para a consulta (1.6): `text`, `forWhom` (`psiquiatria`, `psicologia`, `ambos`, `outro`), `doneAt` (data em que foi conversado ou `null`), `outcome`, `appointmentId` (consulta em que foi conversado), `dates` (dias relacionados) | — |
 | `safetyPlans` | Plano de segurança (1.6; no máximo um): listas de texto `warningSigns`, `copingAlone`, `distractions`, `helpers`, `professionals`, `safeEnvironment`, `reasons` | — |
@@ -155,6 +156,10 @@ atômica: se falhar, os dados anteriores permanecem.
   `"sleep"` sai de `enabledIndicators`.
 - Como em toda migração, o arquivo original e uma cópia de segurança são guardados antes.
 - Na importação e na mesclagem, duas noites na mesma data viram uma (fica a alterada por último).
+
+### Migração 4 → 5 (app 1.14.0) — pensamentos de morte e autolesão
+
+- Acrescenta a coleção `hardThoughts` vazia. Nada mais muda.
 
 ### Migração 3 → 4 (app 1.13.0) — medicamentos com o que não se lembra
 

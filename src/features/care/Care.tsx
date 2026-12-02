@@ -38,6 +38,7 @@ import { AppointmentsSection } from './Appointments';
 import { lastGender, whoLabel } from '../../domain/care';
 import { AgendaItemRow } from './AgendaItemRow';
 import { MedicationsSection } from './Medications';
+import { ThoughtsEntry } from './Thoughts';
 import { resolveTokens } from '../../theme/resolve';
 import { AutoText, Field, fmtDate, Page, Section, Segmented, useConfirm } from '../../ui/components';
 
@@ -126,6 +127,9 @@ export function CareTab() {
           </div>
           <ChevronRight className="chev" size={18} />
         </button>
+        <div style={{ marginTop: 10 }}>
+          <ThoughtsEntry />
+        </div>
       </Section>
 
       <div id="c-pdf" className="anchor" />
@@ -540,6 +544,9 @@ export function SafetyNotice() {
         </a>
         <button className="btn sm" onClick={() => navigate('/guia/plano')}>
           <ShieldCheck size={14} /> Abrir meu plano de segurança
+        </button>
+        <button className="btn ghost sm" onClick={() => navigate('/guia/pensamentos/novo')}>
+          Registrar esses pensamentos
         </button>
       </div>
     </div>

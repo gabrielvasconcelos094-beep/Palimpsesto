@@ -46,7 +46,7 @@ export function OscillationPanel({ compact }: { compact?: boolean }) {
           ]}
         />
       )}
-      <LineChart points={points} showMood={moodOn} showEnergy={energyOn} from={t.range.from} to={t.range.to} mode={mode} height={compact ? 190 : 240} />
+      <LineChart points={points} showMood={moodOn} showEnergy={energyOn} from={t.range.from} to={t.range.to} mode={mode} height={compact ? 204 : 254} />
 
       {compact ? (
         <button className="btn ghost sm" style={{ alignSelf: 'flex-start', paddingLeft: 0 }} onClick={() => navigate('/trajetoria/oscilacoes')}>

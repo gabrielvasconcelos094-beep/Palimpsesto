@@ -148,3 +148,53 @@ export function timeTicks(fromMs: number, toMs: number, maxTicks = 5): number[] 
   }
   return ticks;
 }
+
+const MONTHS_ABBR = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+export interface AxisTick {
+  /** Meio-dia local da data (posição no eixo). */
+  t: number;
+  /** Rótulo principal (dia ou mês); null = só a marquinha. */
+  label: string | null;
+  /** Segunda linha (mês, na primeira data e na virada de mês). */
+  sub: string | null;
+}
+
+/**
+ * Marcas do eixo de datas do gráfico em linha (1.14). Antes, no máximo 5 marcas:
+ * em 7 dias apareciam 16 e 18, mas não 17. Agora:
+ * - até 14 dias: todas as datas rotuladas (o mês na primeira e na virada de mês);
+ * - até 62 dias: uma marquinha por dia, para localizar qualquer data, e rótulos a cada
+ *   2, 3, 5 ou 7 dias (no máximo ~8);
+ * - mais que isso: um rótulo no dia 1 de cada mês (ano na virada de ano).
+ */
+export function axisTicks(fromMs: number, toMs: number): AxisTick[] {
+  const start = new Date(fromMs);
+  start.setHours(12, 0, 0, 0);
+  const days: Date[] = [];
+  for (const d = new Date(start); d.getTime() <= toMs; d.setDate(d.getDate() + 1)) days.push(new Date(d));
+  const n = days.length;
+  if (n <= 14) {
+    return days.map((d, i) => ({
+      t: d.getTime(),
+      label: String(d.getDate()),
+      sub: i === 0 || d.getDate() === 1 ? MONTHS_ABBR[d.getMonth()] : null,
+    }));
+  }
+  if (n <= 62) {
+    const step = [2, 3, 5, 7].find((s) => n / s <= 8) ?? 7;
+    let lastMonth = -1;
+    return days.map((d, i) => {
+      const labeled = i % step === 0;
+      const sub = labeled && d.getMonth() !== lastMonth ? MONTHS_ABBR[d.getMonth()] : null;
+      if (labeled) lastMonth = d.getMonth();
+      return { t: d.getTime(), label: labeled ? String(d.getDate()) : null, sub };
+    });
+  }
+  const firsts = days.filter((d, i) => d.getDate() === 1 || i === 0);
+  const every = Math.max(1, Math.ceil(firsts.length / 8));
+  return firsts
+    .filter((_, i) => i % every === 0)
+    .map((d, i) => ({ t: d.getTime(), label: MONTHS_ABBR[d.getMonth()], sub: i === 0 || d.getMonth() === 0 ? String(d.getFullYear()) : null }));
+}
+

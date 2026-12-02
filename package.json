@@ -1,7 +1,7 @@
 {
   "name": "palimpsesto",
   "private": true,
-  "version": "1.13.1",
+  "version": "1.14.0",
   "description": "Palimpsesto — arquivo pessoal de autoconhecimento, local-first.",
   "type": "module",
   "scripts": {
