@@ -191,10 +191,19 @@ export function axisTicks(fromMs: number, toMs: number): AxisTick[] {
       return { t: d.getTime(), label: labeled ? String(d.getDate()) : null, sub };
     });
   }
-  const firsts = days.filter((d, i) => d.getDate() === 1 || i === 0);
+  // Meses rotulados no dia 1 (o rótulo fica onde o mês começa de fato); até ~4 meses, uma
+  // marquinha por semana entre eles, para localizar as semanas.
+  const firsts = days.filter((d) => d.getDate() === 1);
   const every = Math.max(1, Math.ceil(firsts.length / 8));
-  return firsts
-    .filter((_, i) => i % every === 0)
-    .map((d, i) => ({ t: d.getTime(), label: MONTHS_ABBR[d.getMonth()], sub: i === 0 || d.getMonth() === 0 ? String(d.getFullYear()) : null }));
+  const labeled = new Set(firsts.filter((_, i) => i % every === 0).map((d) => d.getTime()));
+  const out: AxisTick[] = [];
+  let yearShown = false;
+  for (const d of days) {
+    if (labeled.has(d.getTime())) {
+      out.push({ t: d.getTime(), label: MONTHS_ABBR[d.getMonth()], sub: !yearShown || d.getMonth() === 0 ? String(d.getFullYear()) : null });
+      yearShown = true;
+    } else if (n <= 125 && d.getDay() === 1) out.push({ t: d.getTime(), label: null, sub: null });
+  }
+  return out;
 }
 

@@ -8,6 +8,7 @@ import { pickResurface } from '../../domain/analytics';
 import { energyLabel, valenceLabel, VALENCE_VALUES } from '../../domain/scales';
 import { isUpcoming } from '../../domain/situations';
 import { dailyQuestion } from '../../domain/daily';
+import { useHardMoment } from '../care/HardMoment';
 import { supportFor, supportTarget, type SupportKind } from '../../domain/support';
 import { dayKey, fold, seededRandom } from '../../domain/util';
 import { fmtDate, Page, Section, WEEKDAYS, MONTHS } from '../../ui/components';
@@ -17,8 +18,8 @@ import { SITUATION_TEMPLATES } from '../../domain/seed';
 import { daySeries } from '../../domain/series';
 import { SleepSheet } from '../../ui/SleepFields';
 import { SLEEP_QUALITY } from '../../domain/scales';
-import { CalendarClock, Moon } from 'lucide-react';
-import { upcoming, whoLabel } from '../../domain/care';
+import { CalendarClock, Handshake, Moon, X } from 'lucide-react';
+import { standingAgreements, upcoming, whoLabel } from '../../domain/care';
 
 /**
  * Os últimos sete dias num relance: o símbolo de cada data é o resultado do
@@ -83,6 +84,7 @@ export function openHardDay() {
 
 export function Today() {
   const data = useData();
+  const hardMoment = useHardMoment();
   const now = new Date();
   const route = useRoute();
   // Aberto por um widget (?novo=humor&v=2): o registro já vem com a valência escolhida.
@@ -163,7 +165,7 @@ export function Today() {
         {(
           [
             [Feather, 'Experiência', 'Registrar uma experiência', () => navigate('/diario/experiencia/nova')],
-            [LifeBuoy, 'Dia difícil', 'Para dias difíceis', openHardDay],
+            [LifeBuoy, 'Dia difícil', 'Para dias difíceis', hardMoment],
             [Sparkles, 'Descoberta', 'Anotar uma descoberta', () => navigate('/mapa/descoberta/nova')],
             [BookOpen, 'Carta', 'Escrever para mim', () => navigate('/guia/carta/nova')],
           ] as const
@@ -181,6 +183,7 @@ export function Today() {
 
       {data.preferences.trackSleep && <NightRow day={todayKey} />}
       <NextAppointmentRow today={todayKey} />
+      <AgreementsRows today={todayKey} />
 
       <WeekStrip now={now} />
 
@@ -206,6 +209,7 @@ export function Today() {
       )}
 
       {data.preferences.supportSuggestions && <SupportCard onOpenEntry={(id) => setSheet({ open: true, valence: null, id })} />}
+      <HardThoughtsNudge />
 
       {lettersReady.length > 0 && (
         <Section kicker="Cartas para hoje">
@@ -326,7 +330,7 @@ function NextAppointmentRow({ today }: { today: string }) {
         </div>
         <div className="meta">
           {next.professional && next.forWhom !== 'outro' ? `${next.professional} · ` : ''}
-          {days === 0 && next.time ? 'Toque para ver o preparo' : 'Preparar: pauta, perguntas e pedidos'}
+          {days === 0 ? 'Abrir durante a consulta: anotar, pauta, gráfico' : 'Preparar: pauta, perguntas e pedidos'}
         </div>
       </div>
     </button>
@@ -384,5 +388,63 @@ function SupportCard({ onOpenEntry }: { onOpenEntry: (id: string) => void }) {
 function SupportIcon({ kind }: { kind: SupportKind }) {
   const I = { item: Leaf, pattern: Leaf, emotion: Heart, situation: Compass, discovery: Sparkles, letter: Mail }[kind];
   return <I size={18} strokeWidth={1.8} />;
+}
+
+/**
+ * Combinados da última consulta de cada tipo (psicóloga, psiquiatra…), para lembrar no dia a
+ * dia o que foi combinado — retomá-los na sessão seguinte faz parte do tratamento.
+ */
+function AgreementsRows({ today }: { today: string }) {
+  const data = useData();
+  const list = standingAgreements(data.appointments, today);
+  if (!list.length) return null;
+  return (
+    <>
+      {list.map((a) => (
+        <button key={a.id} className="list-row row-card" style={{ alignItems: 'flex-start' }} onClick={() => navigate(`/guia/consulta/${a.id}`)}>
+          <span className="ico-tile" aria-hidden>
+            <Handshake size={18} strokeWidth={1.8} />
+          </span>
+          <div className="grow">
+            <div className="title">Combinado com {a.forWhom === 'outro' ? a.professional || 'o profissional' : whoArticle(a)}</div>
+            <div className="meta" style={{ whiteSpace: 'pre-wrap', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+              {a.agreements.trim()}
+            </div>
+            <div className="xs faint" style={{ marginTop: 2 }}>
+              Na consulta de {fmtDate(a.date, { short: true })}
+            </div>
+          </div>
+        </button>
+      ))}
+    </>
+  );
+}
+
+const whoArticle = (a: { forWhom: string; professionalGender: 'f' | 'm' | null }) =>
+  a.forWhom === 'psiquiatria' ? 'o(a) psiquiatra' : a.professionalGender === 'f' ? 'a psicóloga' : a.professionalGender === 'm' ? 'o psicólogo' : 'a psicóloga/o psicólogo';
+
+/**
+ * Depois de um registro desagradável (de hoje, recente), uma linha discreta para quem
+ * tiver pensamentos de morte ou de se machucar — sem alarme e dispensável.
+ */
+function HardThoughtsNudge() {
+  const data = useData();
+  const device = useStoreState().device;
+  const hardMoment = useHardMoment();
+  const entry = supportTarget(data);
+  if (!entry || entry.valence > -1) return null;
+  const key = `h:${entry.id}`;
+  if (device.dismissedSupport.includes(key)) return null;
+  return (
+    <div className="row-card list-row" style={{ alignItems: 'center' }}>
+      <button className="grow" style={{ background: 'none', border: 0, padding: 0, textAlign: 'left', color: 'inherit', font: 'inherit' }} onClick={hardMoment}>
+        <div className="small">Se vierem pensamentos de morte ou de se machucar</div>
+        <div className="xs muted">Registrar, o seu plano e com quem falar — a um toque.</div>
+      </button>
+      <button className="icon-btn" aria-label="Dispensar" onClick={() => store.setDevice({ dismissedSupport: [...device.dismissedSupport, key].slice(-50) })}>
+        <X size={16} />
+      </button>
+    </div>
+  );
 }
 

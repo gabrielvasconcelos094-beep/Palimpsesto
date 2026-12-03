@@ -138,6 +138,52 @@ await until(() => location.hash.startsWith('#/diario/experiencia/') && !location
 await go('/diario/experiencia/nova');
 assert.equal(await page.locator('main textarea, main input').first().inputValue(), '', 'formulário novo vem vazio');
 
+step('1.15: "Dia difícil" (início e Guia) leva ao registro de pensamentos em um toque');
+await go('/');
+await page.getByRole('button', { name: 'Para dias difíceis' }).click();
+await page.locator('.sheet').getByText('Pensamentos de morte ou de me machucar').click();
+await until(() => location.hash === '#/guia/pensamentos/novo');
+await go('/guia');
+await page.getByRole('button', { name: 'Dia difícil' }).click();
+await page.locator('.sheet').getByText('Meu plano de segurança').waitFor();
+
+step('1.15: depois de um registro desagradável, linha discreta e dispensável');
+await page.evaluate(() => {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - 5);
+  const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:00`;
+  window.__pal.store.upsert('moodEntries', { at: k, valence: -2, timePrecision: 'exact' });
+});
+await go('/');
+const nudge = page.getByText('Se vierem pensamentos de morte ou de se machucar');
+await nudge.waitFor();
+// O toque é disparado direto (a rolagem automática do Playwright não estabiliza junto da barra fixa).
+await nudge.dispatchEvent('click');
+await page.locator('.sheet').getByText('Dia difícil').first().waitFor();
+await page.keyboard.press('Escape');
+const dismiss = page.locator('.row-card', { hasText: 'Se vierem pensamentos' }).getByRole('button', { name: 'Dispensar' });
+await dismiss.dispatchEvent('click');
+assert.equal(await nudge.count(), 0);
+
+step('1.15: sessão anterior não marcada como realizada — os combinados dela aparecem na seguinte e no início');
+const k = async (n) => day(n);
+const forgot = await page.evaluate(([a, b]) => {
+  const s = window.__pal.store;
+  s.upsert('appointments', { date: a, forWhom: 'psiquiatria', status: 'done', agreements: 'COMB-ANTIGO' });
+  return s.upsert('appointments', { date: b, forWhom: 'psiquiatria', agreements: 'COMB-ESQUECIDO' }).id;
+}, [await k(-20), await k(-2)]);
+const nextId = await page.evaluate((d) => window.__pal.store.upsert('appointments', { date: d, forWhom: 'psiquiatria' }).id, await k(2));
+await go('/guia/consulta/' + nextId);
+assert.equal(await page.getByRole('button', { name: 'Antes', exact: true }).getAttribute('aria-pressed'), 'true', 'futura abre em Antes');
+await page.getByText(/COMB-ESQUECIDO/).first().waitFor();
+assert.equal(await page.getByText(/COMB-ANTIGO/).count(), 0);
+await go('/guia/consulta/' + forgot);
+assert.equal(await page.getByRole('button', { name: 'Depois', exact: true }).getAttribute('aria-pressed'), 'true', 'passada e não marcada abre em Depois');
+await page.getByText(/Esta consulta já passou/).waitFor();
+await go('/');
+await page.getByText('Combinado com o(a) psiquiatra').waitFor();
+await page.getByText('COMB-ESQUECIDO').waitFor();
+
 assert.deepEqual(errors, [], 'sem erros de página');
 console.log('\nTodos os fluxos da 1.14 passaram.');
 await browser.close();

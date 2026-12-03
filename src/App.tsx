@@ -9,6 +9,7 @@ import { AssessmentPage, SafetyPlanPage } from './features/care/Care';
 import { AppointmentPage } from './features/care/Appointments';
 import { MedicationPage } from './features/care/Medications';
 import { ThoughtsPage } from './features/care/Thoughts';
+import { HardMomentProvider } from './features/care/HardMoment';
 import { exitApp, onAppPause, onAppResume, onBackButton } from './platform/lifecycle';
 import { clearExportCache, setPrivacyScreen } from './platform/native';
 import { syncToday, syncWidgets, todayPlant, widgetAppearanceKey, Widgets } from './platform/widgets';
@@ -252,9 +253,11 @@ export function App() {
 
   return (
     <div className="app">
-      <Suspense fallback={null}>
-        <Screen key={screenKey} />
-      </Suspense>
+      <HardMomentProvider>
+        <Suspense fallback={null}>
+          <Screen key={screenKey} />
+        </Suspense>
+      </HardMomentProvider>
       <BottomNav />
       {message && (
         <div className="toast" role="status">

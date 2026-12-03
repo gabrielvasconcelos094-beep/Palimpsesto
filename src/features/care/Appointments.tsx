@@ -15,7 +15,7 @@ import { useSystemDark } from '../../app/theme';
 import { toast } from '../../app/toast';
 import { removeWithUndo } from '../../app/undo';
 import { periodPreset } from '../../domain/analytics';
-import { agendaFor, apptTime, apptTitle, lastDone, lastGender, past, REMINDER_OPTIONS, whoWithArticle, reminderTime, REQUEST_LABELS, sinceSummary, upcoming } from '../../domain/care';
+import { agendaFor, apptTitle, lastDone, lastGender, past, REMINDER_OPTIONS, whoWithArticle, reminderTime, REQUEST_LABELS, sinceSummary, upcoming } from '../../domain/care';
 import { REQUESTS, type AgendaItem, type Appointment } from '../../domain/schema';
 import { buildSeries } from '../../domain/series';
 import { fmtHours } from '../../domain/sleep';
@@ -232,7 +232,10 @@ function AppointmentDetail({ a }: { a: Appointment }) {
   const today = dayKey(new Date());
   const { ask, node } = useConfirm();
   // No dia da consulta, abre direto em "Durante": anotar, riscar a pauta, mostrar o gráfico.
-  const [tab, setTab] = useState<'antes' | 'durante' | 'depois'>(a.status === 'done' ? 'depois' : a.status === 'scheduled' && a.date === today ? 'durante' : 'antes');
+  // Abre no momento certo: no dia, "Durante"; já passou (realizada ou não marcada), "Depois"; antes disso, "Antes".
+  const [tab, setTab] = useState<'antes' | 'durante' | 'depois'>(
+    a.status === 'done' || (a.status === 'scheduled' && a.date < today) ? 'depois' : a.status === 'scheduled' && a.date === today ? 'durante' : 'antes',
+  );
   const [perm, setPerm] = useState<string | null>(null);
   const [nextAt, setNextAt] = useState<Date | null>(null);
   const patch = (p: Partial<Appointment>) => store.patch('appointments', a.id, p);
@@ -317,6 +320,11 @@ function AppointmentDetail({ a }: { a: Appointment }) {
     >
       <div className="stack lg">
         {/* Status */}
+        {a.status === 'scheduled' && a.date < today && (
+          <div className="notice calm small" style={{ margin: 0 }}>
+            Esta consulta já passou. Marque como realizada (ou cancelada) — assim os combinados dela aparecem na próxima.
+          </div>
+        )}
         <div className="row wrap" style={{ gap: 8 }}>
           {a.status !== 'done' && (
             <button className="btn primary sm" onClick={markDone}>
@@ -416,6 +424,11 @@ function AppointmentDetail({ a }: { a: Appointment }) {
               {sum.medChanges ? ` · ${sum.medChanges} mudança(s) de medicação` : ''}
               {sum.events ? ` · ${sum.events} acontecimento(s)` : ''}.
               </div>
+              {sum.thoughtDates > 0 && (
+                <button className="link-btn small" style={{ textAlign: 'left' }} onClick={() => navigate('/guia/pensamentos')}>
+                  Pensamentos de morte ou autolesão registrados em {sum.thoughtDates} data(s) do período — vale levar à consulta.
+                </button>
+              )}
               <button
                 className="btn ghost sm"
                 style={{ alignSelf: 'flex-start', paddingLeft: 0 }}
@@ -545,7 +558,7 @@ function AppointmentDetail({ a }: { a: Appointment }) {
           </div>
         </details>
         <p className="xs faint" style={{ margin: 0 }}>
-          Criada em {fmtDate(a.createdAt, { withYear: true })}. {apptTime(a) < new Date() && a.status === 'scheduled' ? 'A data já passou: marque como realizada ou cancelada.' : ''}
+          Criada em {fmtDate(a.createdAt, { withYear: true })}.
         </p>
       </div>
       {node}

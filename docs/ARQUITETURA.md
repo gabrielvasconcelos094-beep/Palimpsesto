@@ -173,7 +173,7 @@ Regras da camada de dados:
 
 ## 6. Testes
 
-`npm run check` executa tipos, lint (oxlint) e os testes unitários (217 na versão 1.14). A
+`npm run check` executa tipos, lint (oxlint) e os testes unitários (218 na versão 1.15). A
 mesma verificação roda no GitHub Actions a cada envio (`.github/workflows/ci.yml`). Os
 testes unitários cobrem:
 - persistência, reinício, falha de escrita e nova tentativa, recuperação de arquivo corrompido,
@@ -896,3 +896,27 @@ família escolhida. Os widgets existentes foram revistos em renderizações reai
 endereço sem remontar), abrir "nova" de novo reaproveitava o editor anterior — e o que se digitava
 alterava o registro anterior. Cada abertura agora tem chave própria (`useScreenKey`).
 
+
+## 21. Versão 1.15 — acesso em momento difícil e auditoria das consultas
+
+**Acesso ao registro de pensamentos de morte.** Em vez de um botão de alerta fixo (visível todo
+dia e para quem olhar o celular), o atalho "Dia difícil" do início — logo abaixo de "Como você está
+agora?" — e o botão do Guia abrem um painel (`HardMoment.tsx`): plano de segurança, o que já ajuda em
+dias difíceis, registrar pensamentos de morte ou de se machucar, e o CVV. Depois de um registro
+desagradável recente, uma linha discreta e dispensável oferece o mesmo painel.
+
+**Auditoria das consultas (como paciente), com correções:**
+- *Combinados da sessão errada:* se a última sessão não fora marcada como realizada, a seguinte mostrava
+  os combinados de duas sessões atrás. `lastDone` passa a considerar também uma consulta já passada,
+  não cancelada, que tenha anotações.
+- *Aba inicial:* futura → "Antes"; no dia → "Durante"; já passou (realizada ou não marcada) → "Depois".
+- *Aviso "já passou"* sai do rodapé para o topo, explicando por que marcar (os combinados seguem para a próxima).
+- *Combinados no dia a dia:* o início mostra os combinados da última consulta de cada tipo (até 60 dias e
+  enquanto não houver outra depois), com link para a consulta (`standingAgreements`).
+- *Antes:* o resumo do período conta as datas com registros de pensamentos de morte (só a contagem).
+- Conferido: psiquiatra e psicóloga têm combinados separados; a pauta em "Durante" marca o assunto
+  como conversado nesta consulta; "Terminou" leva a "Depois".
+
+**Gráficos:** auditados em todos os períodos (sem rótulos sobrepostos). Períodos longos rotulam os
+meses no dia 1 (antes, o primeiro rótulo ficava no dia em que o período começava) e, até ~4 meses,
+há marquinhas semanais.

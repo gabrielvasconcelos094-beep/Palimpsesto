@@ -34,9 +34,15 @@ describe('eixo de datas do gráfico', () => {
   });
   it('períodos longos: rótulos por mês, com o ano na virada', () => {
     const t = axisTicks(ms('2025-12-03'), ms('2026-12-02', 23));
-    expect(t.every((x) => x.label && /^[a-z]{3}$/.test(x.label))).toBe(true);
-    expect(t.length).toBeLessThanOrEqual(8);
-    expect(t[0].sub).toBe('2025');
+    const lab = t.filter((x) => x.label);
+    expect(lab.every((x) => /^[a-z]{3}$/.test(x.label!) && new Date(x.t).getDate() === 1)).toBe(true); // sempre no dia 1
+    expect(lab.length).toBeLessThanOrEqual(8);
+    expect(lab[0].sub).toMatch(/^20\d\d$/);
+  });
+  it('3 meses: meses no dia 1 e marquinhas semanais entre eles', () => {
+    const t = axisTicks(ms('2026-09-04'), ms('2026-12-02', 23));
+    expect(t.filter((x) => x.label).map((x) => x.label)).toEqual(['out', 'nov', 'dez']);
+    expect(t.filter((x) => !x.label).length).toBeGreaterThanOrEqual(10);
   });
 });
 

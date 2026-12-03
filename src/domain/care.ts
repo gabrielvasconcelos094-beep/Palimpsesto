@@ -93,10 +93,33 @@ export function past(list: Appointment[], now = new Date()): Appointment[] {
 }
 
 /** Última consulta realizada antes de `before`, do mesmo tipo (ou de qualquer tipo). */
+/**
+ * A última consulta que ACONTECEU antes de `before`: marcada como realizada — ou, se a
+ * pessoa esqueceu de marcar, uma não cancelada já passada que tem anotações (o que foi
+ * dito ou combinado). Sem isso, esquecer de marcar fazia aparecerem os combinados de
+ * duas sessões atrás.
+ */
 export function lastDone(list: Appointment[], before: string, forWhom?: Appointment['forWhom']): Appointment | undefined {
+  const held = (a: Appointment) => a.status === 'done' || (a.status === 'scheduled' && !!(a.agreements.trim() || a.observations.trim()));
   return list
-    .filter((a) => a.status === 'done' && a.date < before && (!forWhom || a.forWhom === forWhom))
+    .filter((a) => held(a) && a.date < before && (!forWhom || a.forWhom === forWhom))
     .sort((a, b) => b.date.localeCompare(a.date))[0];
+}
+
+/**
+ * Combinados para lembrar no dia a dia: os da consulta mais recente que aconteceu, de cada
+ * tipo, enquanto não houver outra depois dela e por até 60 dias.
+ */
+export function standingAgreements(list: Appointment[], today: string): Appointment[] {
+  const limit = new Date(today + 'T12:00:00');
+  limit.setDate(limit.getDate() - 60);
+  const since = `${limit.getFullYear()}-${String(limit.getMonth() + 1).padStart(2, '0')}-${String(limit.getDate()).padStart(2, '0')}`;
+  const out: Appointment[] = [];
+  for (const who of ['psicologia', 'psiquiatria', 'outro'] as const) {
+    const last = lastDone(list, today + '~', who); // inclui a de hoje, se já aconteceu
+    if (last && last.agreements.trim() && last.date >= since) out.push(last);
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date));
 }
 
 /** Assuntos em aberto que valem para esta consulta ("ambos" vale para psiquiatria e psicologia). */
@@ -191,6 +214,8 @@ export function sinceSummary(data: AppData, from: string, to: string) {
     gad7: gad ? { score: score(gad), date: gad.date } : null,
     events: data.events.filter((e) => (e.endDate ?? e.date) >= from && e.date <= to).length,
     medChanges: medChanges(data.medications, from, to).length,
+    /** Datas com registro de pensamentos de morte ou autolesão (só a contagem; o detalhe fica no registro). */
+    thoughtDates: new Set((data.hardThoughts ?? []).filter((x) => x.at.slice(0, 10) >= from && x.at.slice(0, 10) <= to).map((x) => x.at.slice(0, 10))).size,
   };
 }
 
