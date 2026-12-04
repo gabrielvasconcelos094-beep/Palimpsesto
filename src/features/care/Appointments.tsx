@@ -15,6 +15,7 @@ import { useSystemDark } from '../../app/theme';
 import { toast } from '../../app/toast';
 import { removeWithUndo } from '../../app/undo';
 import { periodPreset } from '../../domain/analytics';
+import { thoughtDaySet } from '../../domain/thoughts';
 import { agendaFor, apptTitle, lastDone, lastGender, past, REMINDER_OPTIONS, whoWithArticle, reminderTime, REQUEST_LABELS, sinceSummary, upcoming } from '../../domain/care';
 import { REQUESTS, type AgendaItem, type Appointment } from '../../domain/schema';
 import { buildSeries } from '../../domain/series';
@@ -664,7 +665,7 @@ function DuringSession({ a, prev, pauta, from, to, onFinish }: { a: Appointment;
       <Section title="Humor no período" kicker={prev ? `Desde a última consulta (${fmtDate(prev.date, { short: true })})` : 'Últimos 30 dias'}>
         {points.length ? (
           <Suspense fallback={<div style={{ height: 220 }} />}>
-            <LineChart points={points} showMood showEnergy={false} from={from} to={to} mode="day" height={220} />
+            <LineChart points={points} showMood showEnergy={false} from={from} to={to} mode="day" height={220} thoughtDays={data.preferences.showHardThoughts ? thoughtDaySet(data.hardThoughts, from, to) : undefined} />
           </Suspense>
         ) : (
           <p className="small muted">Nenhum registro de humor no período.</p>

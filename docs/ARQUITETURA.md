@@ -173,7 +173,7 @@ Regras da camada de dados:
 
 ## 6. Testes
 
-`npm run check` executa tipos, lint (oxlint) e os testes unitários (218 na versão 1.15). A
+`npm run check` executa tipos, lint (oxlint) e os testes unitários (226 na versão 1.16). A
 mesma verificação roda no GitHub Actions a cada envio (`.github/workflows/ci.yml`). Os
 testes unitários cobrem:
 - persistência, reinício, falha de escrita e nova tentativa, recuperação de arquivo corrompido,
@@ -872,7 +872,7 @@ com escalas). O apoio (CVV 188, SAMU 192, plano) é o mesmo em qualquer registro
 diz que se machucou aparece a orientação prática sobre o ferimento. "O que ajudou" pode ir para
 o passo 2 do plano de segurança. Histórico: datas por semana em 12 semanas (datas, não intensidade;
 "semana sem registro pode ser só sem registro") e o humor do mesmo dia junto de cada registro.
-Privacidade: fora do Diário, da busca, da Trajetória, das sugestões e dos widgets; no PDF só por
+Privacidade: fora da busca, das sugestões e dos widgets (e, até a 1.15, também do Diário e da Trajetória — ver §22); no PDF só por
 escolha (desligado por padrão, inclusive no PDF da consulta). O PHQ-9 com item 9 leva ao registro.
 
 **Gráfico em linha.** Eixo de datas novo (`axisTicks`): até 14 dias, todas as datas; até 62, uma
@@ -920,3 +920,29 @@ desagradável recente, uma linha discreta e dispensável oferece o mesmo painel.
 **Gráficos:** auditados em todos os períodos (sem rótulos sobrepostos). Períodos longos rotulam os
 meses no dia 1 (antes, o primeiro rótulo ficava no dia em que o período começava) e, até ~4 meses,
 há marquinhas semanais.
+
+## 22. Versão 1.16 — pensamentos de morte e autolesão visíveis
+
+Na 1.14 o registro ficou separado de tudo (por privacidade). Usando o app como paciente, isso o
+tornava quase inútil: o último humor do dia continuava "bem", nada ia para a pauta, nada aparecia
+no histórico ou no gráfico. Agora o registro aparece onde a pessoa já olha:
+
+- **Registro de humor:** logo abaixo da escolha do humor, "Também tive pensamentos de morte ou de me
+  machucar". Ao salvar, abre esse registro com o mesmo horário e contexto.
+- **Início:** os registros de hoje entram em "Registros de hoje" (borda e ícone próprios), a faixa
+  dos 7 dias marca as datas, e, se o último humor do dia é de antes dos pensamentos, uma linha
+  pergunta "como você está agora?".
+- **Diário:** linha do tempo e calendário (ícone no dia, legenda, item no dia selecionado); o "+"
+  ganha a opção. Some quando há filtros de conteúdo (humor, emoção, contexto…), que não se aplicam a ele.
+- **Pauta:** "Levar para a pauta da próxima consulta" (ligado por padrão) mantém UM assunto aberto
+  (`source: 'thoughts'`) que junta as datas — sem o conteúdo. Conversado, o próximo registro abre outro.
+  Se a pessoa reescrever o texto, ele é preservado (`thoughtAgendaUpdate`).
+- **Gráfico** (Trajetória e "Durante" da consulta): faixa e marca nas datas, legenda com a contagem,
+  aviso no detalhe do ponto.
+- **Ajustes → Calendário e tela inicial:** `showHardThoughts` (ligado) esconde tudo isso para quem
+  divide o celular; o registro continua na página própria.
+
+**O humor não é alterado nem criado automaticamente.** Pensamentos de morte nem sempre vêm com humor
+"muito desagradável" (vazio, anestesia, uma calma súbita — esta, um sinal clínico relevante), e um
+valor inferido misturaria nos gráficos o que a pessoa sentiu com o que o app deduziu. O app pergunta;
+a pessoa escolhe.

@@ -375,6 +375,10 @@ button.card:active {
 button.list-row:active {
   background: var(--surface-2);
 }
+/* Registro de pensamentos de morte ou autolesão nas listas (1.16): distinto de um humor. */
+.list-row.thought-row {
+  box-shadow: inset 3px 0 0 var(--danger);
+}
 .list-row .title {
   font-weight: 500;
 }
@@ -1136,6 +1140,18 @@ button.list-row:active {
 }
 .week-day:disabled {
   cursor: default;
+}
+.week-day {
+  position: relative;
+}
+/* Data com registro de pensamentos de morte ou autolesão (1.16). */
+.week-thought {
+  position: absolute;
+  bottom: 3px;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--danger);
 }
 .week-day:not(:disabled):active {
   background: color-mix(in srgb, var(--ink) 6%, transparent);

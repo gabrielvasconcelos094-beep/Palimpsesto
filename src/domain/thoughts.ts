@@ -6,7 +6,7 @@
  * poucas horas (Kleiman et al., 2017); um registro isolado não diz se alguém está seguro.
  * Registrar com frequência não aumenta esses pensamentos (Coppersmith et al., 2022).
  */
-import type { HardThought, MoodEntry, ThoughtKind } from './schema';
+import type { AgendaItem, HardThought, MoodEntry, ThoughtKind } from './schema';
 import { addDays, dayKey, startOfWeek } from './util';
 import { dayResult } from './valence';
 
@@ -70,3 +70,24 @@ export function sameDayMood(entries: MoodEntry[], date: string) {
     tags: [...new Set(list.flatMap((m) => m.tags))],
   };
 }
+
+/** Assunto da pauta que junta os registros (1.16): um só, aberto até ser conversado. */
+export const THOUGHT_AGENDA_TEXT = 'Pensamentos de morte ou de me machucar';
+export const thoughtAgendaText = (n: number) => `${THOUGHT_AGENDA_TEXT} (${n === 1 ? 'em 1 data' : `em ${n} datas`})`;
+
+/**
+ * O que gravar na pauta ao registrar pensamentos numa data: acrescenta a data ao assunto
+ * aberto (ainda não conversado) ou cria um novo. O texto só é refeito enquanto for o do app.
+ */
+export function thoughtAgendaUpdate(agenda: AgendaItem[], date: string): { id: string | null; text: string; dates: string[] } {
+  const open = agenda.find((a) => a.source === 'thoughts' && !a.doneAt);
+  const dates = [...new Set([...(open?.dates ?? []), date])].sort().slice(-60);
+  const text = !open || open.text.startsWith(THOUGHT_AGENDA_TEXT) ? thoughtAgendaText(dates.length) : open.text;
+  return { id: open?.id ?? null, text, dates };
+}
+
+/** Registros de pensamentos de um dia, em ordem de horário. */
+export const thoughtsOn = (list: HardThought[], date: string) => list.filter((x) => x.at.slice(0, 10) === date).sort((a, b) => a.at.localeCompare(b.at));
+
+/** Datas com algum registro, num intervalo (inclusive). */
+export const thoughtDaySet = (list: HardThought[], from = '', to = '9999') => new Set(list.map((x) => x.at.slice(0, 10)).filter((d) => d >= from && d <= to));

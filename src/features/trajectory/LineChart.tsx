@@ -36,6 +36,8 @@ export interface LineChartProps {
   to: string;
   mode: SeriesMode;
   height?: number;
+  /** Datas com registro de pensamentos de morte ou autolesão (1.16): faixa e marca discretas. */
+  thoughtDays?: Set<string>;
 }
 
 const startOf = (day: string) => new Date(`${day}T00:00:00`).getTime();
@@ -96,9 +98,15 @@ export function LineChart(props: LineChartProps) {
     const parts: string[] = [];
     if (props.showMood) parts.push(`humor em ${visible.filter((p) => p.mood !== null).length} ponto(s)`);
     if (props.showEnergy) parts.push(`energia em ${visible.filter((p) => p.energy !== null).length} ponto(s)`);
-    return `Gráfico em linha de ${parts.join(' e ')}, de ${fmtDate(props.from, { short: true })} a ${fmtDate(props.to, { short: true })}. Use as setas para percorrer os pontos.`;
+    const th = [...(props.thoughtDays ?? [])].filter((d) => d >= props.from && d <= props.to).length;
+    return `Gráfico em linha de ${parts.join(' e ')}, de ${fmtDate(props.from, { short: true })} a ${fmtDate(props.to, { short: true })}.${th ? ` ${th} data(s) com registro de pensamentos de morte ou de se machucar, marcadas.` : ''} Use as setas para percorrer os pontos.`;
   })();
 
+  const dayMs = 86400000;
+  const thoughtMarks = useMemo(
+    () => [...(props.thoughtDays ?? [])].filter((d) => d >= props.from && d <= props.to).map((d) => ({ d, t0: startOf(d), t1: startOf(d) + dayMs })),
+    [props.thoughtDays, props.from, props.to],
+  );
   const gaps = { mood: props.showMood ? gapCount(visible, 'mood') : 0, energy: props.showEnergy ? gapCount(visible, 'energy') : 0 };
 
   return (
@@ -141,6 +149,18 @@ export function LineChart(props: LineChartProps) {
           [1, 2, 3, 4, 5].map((lv) => (
             <rect key={`band${lv}`} x={ML} width={W - ML - MR} y={y(lv) - (y(1) - y(2)) / 2} height={y(1) - y(2)} fill={`var(--mood-${lv})`} opacity={0.055} />
           ))}
+        {/* datas com registro de pensamentos difíceis: faixa vertical e marca no topo */}
+        {thoughtMarks.map((m) => {
+          const x0 = x(m.t0);
+          const w = Math.max(3, x(m.t1) - x0);
+          const cx = x0 + w / 2;
+          return (
+            <g key={`th${m.d}`} aria-hidden>
+              <rect x={cx - w / 2} y={MT} width={w} height={plotH} fill="var(--danger)" opacity={0.09} />
+              <path d={`M${cx - 4} ${MT - 8} L${cx + 4} ${MT - 8} L${cx} ${MT - 2} Z`} fill="var(--danger)" />
+            </g>
+          );
+        })}
         {/* grade recessiva e eixo de níveis */}
         {[1, 2, 3, 4, 5].map((lv) => (
           <g key={lv}>
@@ -264,8 +284,16 @@ export function LineChart(props: LineChartProps) {
             Energia{props.showMood ? ', à direita' : ''} ({energyLabel(1, prefs.energyLabels).toLowerCase()} → {energyLabel(5, prefs.energyLabels).toLowerCase()})
           </span>
         )}
+        {thoughtMarks.length > 0 && (
+          <span>
+            <svg width={14} height={10} aria-hidden>
+              <rect x={4} y={0} width={6} height={10} fill="var(--danger)" opacity={0.18} />
+              <path d="M3 0 L11 0 L7 5 Z" fill="var(--danger)" />
+            </svg>
+            Pensamentos de morte ou de se machucar ({thoughtMarks.length} {thoughtMarks.length === 1 ? 'data' : 'datas'})
+          </span>
+        )}
       </div>
-
       {gaps.mood + gaps.energy > 0 && (
         <p className="xs faint" style={{ margin: '8px 0 0' }}>
           A linha é interrompida quando passam mais de 3 dias sem registro — dias sem registro não contam como neutros.
@@ -308,6 +336,11 @@ export function LineChart(props: LineChartProps) {
               const tags = [...new Set(data.moodEntries.filter((m) => selected.ids.includes(m.id)).flatMap((m) => m.tags))];
               return tags.length > 0 && <TagList tags={tags} />;
             })()}
+            {props.thoughtDays?.has(selected.day) && (
+              <button className="link-btn xs" style={{ alignSelf: 'flex-start', color: 'var(--danger)' }} onClick={() => navigate(`/diario?de=${selected.day}&ate=${selected.day}`)}>
+                Nesta data há registro de pensamentos de morte ou de se machucar
+              </button>
+            )}
             {selected.records > 1 && (
               <div className="list" aria-label="Registros desta data">
                 {data.moodEntries

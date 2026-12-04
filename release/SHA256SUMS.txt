@@ -1,1 +1,1 @@
-cdd680e1577bc0e5d2cebfa9e22470a3caaa549ddb5d049735252884c5baae01  release/Palimpsesto-1.15.0.apk
+559629d7a42312178354df52386cda8466d1e9d922f5c794d4bb7ee27b739999  release/Palimpsesto-1.16.0.apk

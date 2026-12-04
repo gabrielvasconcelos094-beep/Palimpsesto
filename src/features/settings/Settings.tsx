@@ -319,6 +319,12 @@ export function IndicatorsPage() {
             checked={prefs.supportSuggestions}
             onChange={(supportSuggestions) => store.setPreferences({ supportSuggestions })}
           />
+          <Toggle
+            label="Mostrar registros de pensamentos de morte e autolesão"
+            help="No início, no Diário e no gráfico de humor, para você vê-los junto do resto. Desligado, ficam só na página própria (Guia → Consultas) — útil se outras pessoas usam o seu celular."
+            checked={prefs.showHardThoughts}
+            onChange={(showHardThoughts) => store.setPreferences({ showHardThoughts })}
+          />
         </div>
       </Section>
     </Page>

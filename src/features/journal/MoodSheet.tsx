@@ -50,6 +50,8 @@ export function MoodSheet(props: { open: boolean; onClose: () => void; initialVa
   const [draft, setDraft] = useState<Draft>(() => (existing ? { ...existing } : blank(props.initialValence ?? null, props.initialDay)));
   const [picked, setPicked] = useState<boolean>(!!existing || props.initialValence != null);
   const [more, setMore] = useState(false);
+  // "Também tive pensamentos de morte…": ao salvar, abre esse registro com o mesmo momento.
+  const [thoughts, setThoughts] = useState(false);
   const [pickerKey, setPickerKey] = useState(0);
   // Sono: a noite da DATA do registro (uma por data), não um campo do registro.
   const [sleep, setSleep] = useState<SleepValue>(() => sleepOf(undefined));
@@ -70,15 +72,17 @@ export function MoodSheet(props: { open: boolean; onClose: () => void; initialVa
     setPicked(!!ex || props.initialValence != null);
     setMore(!!ex && Object.keys(ex.indicators).length > 0);
     setSleepOpen(false);
+    setThoughts(false);
     setPickerKey((k) => k + 1);
   }, [props.open, props.entryId, props.initialValence, props.initialDay]);
 
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   const save = () => {
-    store.upsert('moodEntries', draft as MoodEntry);
+    const saved = store.upsert('moodEntries', draft as MoodEntry);
     if (sleepTouched) store.setSleep(sleepDate, sleep);
-    toast(existing ? 'Registro atualizado.' : 'Registrado.');
     props.onClose();
+    if (thoughts) navigate(`/guia/pensamentos/novo?registro=${saved.id}`);
+    else toast(existing ? 'Registro atualizado.' : 'Registrado.');
   };
   const remove = async () => {
     if (!existing) return;
@@ -102,6 +106,16 @@ export function MoodSheet(props: { open: boolean; onClose: () => void; initialVa
             setPicked(true);
           }}
         />
+
+        {picked && !existing && prefs.showHardThoughts && (
+          <label className="switch-row" style={{ borderLeft: '3px solid var(--danger)', paddingLeft: 12 }}>
+            <div className="grow">
+              <div>Também tive pensamentos de morte ou de me machucar</div>
+              <div className="help">Ao salvar, abre esse registro — no mesmo horário, com o mesmo contexto. Fica no seu Diário e na pauta da consulta.</div>
+            </div>
+            <input type="checkbox" role="switch" className="switch" checked={thoughts} onChange={(e) => setThoughts(e.target.checked)} />
+          </label>
+        )}
 
         {picked && (
           <>
@@ -210,7 +224,7 @@ export function MoodSheet(props: { open: boolean; onClose: () => void; initialVa
             </button>
           )}
           <button className="btn primary block" disabled={!picked} onClick={save}>
-            {existing ? 'Salvar alterações' : 'Salvar'}
+            {existing ? 'Salvar alterações' : thoughts ? 'Salvar e continuar' : 'Salvar'}
           </button>
         </div>
       </div>

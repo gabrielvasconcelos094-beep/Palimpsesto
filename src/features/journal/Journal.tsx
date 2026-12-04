@@ -4,7 +4,9 @@ import { navigate, setQuery, useRoute } from '../../app/router';
 import { useSharedFilters } from '../../app/filters';
 import { useData } from '../../app/store';
 import { energyLabel, valenceLabel, VALENCE_VALUES } from '../../domain/scales';
-import type { Experience, LifeEvent, MoodEntry } from '../../domain/schema';
+import type { Experience, HardThought, LifeEvent, MoodEntry } from '../../domain/schema';
+import { ThoughtListRow } from '../care/ThoughtListRow';
+import { HeartHandshake } from 'lucide-react';
 import { activeCount, contextFor, describeFilters, isRetro, matchEvent, matchExperience, matchMood, NO_FILTERS, periodDays } from '../../domain/filters';
 import { addDays, dayKey, startOfWeek } from '../../domain/util';
 import { dayResult } from '../../domain/valence';
@@ -15,7 +17,7 @@ import { periodOfHour } from '../../ui/WhenPicker';
 import { EventIcon, eventRange } from './EventEditor';
 import { MoodSheet } from './MoodSheet';
 
-type Item = { kind: 'mood'; day: string; at: string; m: MoodEntry } | { kind: 'exp'; day: string; at: string; x: Experience } | { kind: 'event'; day: string; at: string; e: LifeEvent };
+type Item = { kind: 'thought'; day: string; at: string; t: HardThought } | { kind: 'mood'; day: string; at: string; m: MoodEntry } | { kind: 'exp'; day: string; at: string; x: Experience } | { kind: 'event'; day: string; at: string; e: LifeEvent };
 
 /** Horário exibido conforme a precisão registrada. */
 export function timeLabel(at: string, precision: MoodEntry['timePrecision']) {
@@ -36,6 +38,7 @@ export function RetroBadge({ createdAt, at }: { createdAt: string; at: string })
 /** Folha "Registrar" com as três opções, opcionalmente para um dia específico. */
 export function AddSheet({ open, onClose, day, onMood }: { open: boolean; onClose: () => void; day: string | null; onMood: () => void }) {
   const q = day ? `?dia=${day}` : '';
+  const showThoughts = useData().preferences.showHardThoughts;
   return (
     <Sheet open={open} onClose={onClose} title={day && day !== dayKey(new Date()) ? `Registrar em ${fmtDate(day)}` : 'Registrar'}>
       <div className="stack">
@@ -78,6 +81,22 @@ export function AddSheet({ open, onClose, day, onMood }: { open: boolean; onClos
             <div className="small muted">Um marco na linha do tempo: viagem, mudança, conquista, começo ou fim de algo.</div>
           </div>
         </button>
+        {showThoughts && (
+          <button
+            className="card row"
+            style={{ boxShadow: 'inset 3px 0 0 var(--danger)' }}
+            onClick={() => {
+              onClose();
+              navigate('/guia/pensamentos/novo');
+            }}
+          >
+            <HeartHandshake size={24} style={{ color: 'var(--danger)' }} />
+            <div className="grow">
+              <div className="h3">Pensamentos de morte ou de me machucar</div>
+              <div className="small muted">Quando vieram, quanto duraram, o que ajudou. Vai para a pauta da consulta.</div>
+            </div>
+          </button>
+        )}
       </div>
     </Sheet>
   );
@@ -118,6 +137,13 @@ export function Journal() {
     for (const m of data.moodEntries) if (matchMood(m, f, ctx, range)) out.push({ kind: 'mood', day: m.at.slice(0, 10), at: m.at, m });
     for (const x of data.experiences) if (matchExperience(x, f, ctx, data, range)) out.push({ kind: 'exp', day: x.at.slice(0, 10), at: x.at, x });
     for (const e of data.events) if (matchEvent(e, f, range)) out.push({ kind: 'event', day: e.date, at: `${e.date}T23:59:59`, e });
+    // Pensamentos de morte/autolesão (1.16): na linha do tempo, salvo quando há filtros de conteúdo
+    // (humor, emoção, contexto…) — eles não se aplicam a esse registro. Fora da busca por texto.
+    if (data.preferences.showHardThoughts && activeCount(f, false) === 0)
+      for (const t of data.hardThoughts) {
+        const d = t.at.slice(0, 10);
+        if ((!range.from || d >= range.from) && (!range.to || d <= range.to)) out.push({ kind: 'thought', day: d, at: t.at, t });
+      }
     return out.sort((a, b) => b.at.localeCompare(a.at));
   }, [data, f, ctx]);
 
@@ -164,6 +190,7 @@ export function Journal() {
           entries={items.filter((i): i is Extract<Item, { kind: 'mood' }> => i.kind === 'mood').map((i) => i.m)}
           events={items.filter((i): i is Extract<Item, { kind: 'event' }> => i.kind === 'event').map((i) => i.e)}
           experiences={items.filter((i): i is Extract<Item, { kind: 'exp' }> => i.kind === 'exp').map((i) => i.x)}
+          thoughts={items.filter((i): i is Extract<Item, { kind: 'thought' }> => i.kind === 'thought').map((i) => i.t)}
           onOpen={(id) => setSheet({ open: true, id, day: null })}
           onAdd={(day) => setAdd({ open: true, day })}
         />
@@ -191,7 +218,9 @@ export function Journal() {
               </div>
               <div className="list">
                 {list.map((it) =>
-                  it.kind === 'mood' ? (
+                  it.kind === 'thought' ? (
+                    <ThoughtListRow key={it.t.id} x={it.t} />
+                  ) : it.kind === 'mood' ? (
                     <MoodRow key={it.m.id} m={it.m} onOpen={() => setSheet({ open: true, id: it.m.id, day: null })} />
                   ) : it.kind === 'exp' ? (
                     <button key={it.x.id} className="list-row" onClick={() => navigate(`/diario/experiencia/${it.x.id}`)}>
@@ -282,12 +311,14 @@ export function CalendarView({
   entries,
   events = [],
   experiences = [],
+  thoughts = [],
   onOpen,
   onAdd,
 }: {
   entries: MoodEntry[];
   events?: LifeEvent[];
   experiences?: Experience[];
+  thoughts?: HardThought[];
   onOpen: (id: string) => void;
   onAdd?: (day: string) => void;
 }) {
@@ -312,6 +343,8 @@ export function CalendarView({
   const selEntries = selected ? entries.filter((e) => e.at.slice(0, 10) === selected).sort((a, b) => a.at.localeCompare(b.at)) : [];
   const selExps = selected ? experiences.filter((x) => x.at.slice(0, 10) === selected) : [];
   const selEvents = selected ? eventOn(selected) : [];
+  const thoughtDays = new Set(thoughts.map((t) => t.at.slice(0, 10)));
+  const selThoughts = selected ? thoughts.filter((t) => t.at.slice(0, 10) === selected).sort((a, b) => a.at.localeCompare(b.at)) : [];
   const monthKey = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`;
   const monthEntries = entries.filter((e) => e.at.startsWith(monthKey));
 
@@ -349,11 +382,15 @@ export function CalendarView({
                 vals.length
                   ? `${valenceLabel(res!, labels)}${vals.length > 1 ? ` (resultado de ${vals.length} registros: ${vals.map((v) => valenceLabel(v, labels)).join(', ')})` : ''}`
                   : 'sem registros de humor'
-              }${evs.length ? `; ${evs.map((e) => e.title).join(', ')}` : ''}`}
+              }${evs.length ? `; ${evs.map((e) => e.title).join(', ')}` : ''}${thoughtDays.has(k) ? '; registro de pensamentos de morte ou de se machucar' : ''}`}
             >
               <span className="row between" style={{ width: '100%' }}>
                 <span>{d.getDate()}</span>
-                {vals.length > 1 && <span className="cal-n" aria-hidden>{vals.length}</span>}
+                {thoughtDays.has(k) ? (
+                  <HeartHandshake size={11} aria-hidden style={{ color: 'var(--danger)' }} />
+                ) : (
+                  vals.length > 1 && <span className="cal-n" aria-hidden>{vals.length}</span>
+                )}
               </span>
               <span className="cal-mark">{res !== null && <ValenceMark v={res} size={26} />}</span>
             </button>
@@ -370,6 +407,11 @@ export function CalendarView({
         {events.length > 0 && (
           <span>
             <span style={{ width: 14, height: 3, background: 'var(--accent-ink)', display: 'inline-block' }} /> acontecimento
+          </span>
+        )}
+        {thoughtDays.size > 0 && (
+          <span>
+            <HeartHandshake size={13} aria-hidden style={{ color: 'var(--danger)' }} /> pensamentos de morte ou de se machucar
           </span>
         )}
       </div>
@@ -400,6 +442,13 @@ export function CalendarView({
                 </div>
               </button>
             ))}
+            {selThoughts.length > 0 && (
+              <div className="list">
+                {selThoughts.map((t) => (
+                  <ThoughtListRow key={t.id} x={t} />
+                ))}
+              </div>
+            )}
             {selEntries.length > 0 && (
               <div className="list">
                 {selEntries.map((m) => (
@@ -413,7 +462,7 @@ export function CalendarView({
                 <span className="grow">{x.title || 'Experiência'}</span>
               </button>
             ))}
-            {!selEntries.length && !selExps.length && !selEvents.length && <p className="small faint">Nenhum registro neste dia.</p>}
+            {!selEntries.length && !selExps.length && !selEvents.length && !selThoughts.length && <p className="small faint">Nenhum registro neste dia.</p>}
           </div>
         </div>
       )}

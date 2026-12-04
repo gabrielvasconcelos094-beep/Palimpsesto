@@ -20,6 +20,9 @@ import { SleepSheet } from '../../ui/SleepFields';
 import { SLEEP_QUALITY } from '../../domain/scales';
 import { CalendarClock, Handshake, Moon, X } from 'lucide-react';
 import { standingAgreements, upcoming, whoLabel } from '../../domain/care';
+import { thoughtDaySet, thoughtsOn } from '../../domain/thoughts';
+import { ThoughtListRow } from '../care/ThoughtListRow';
+import type { HardThought, MoodEntry } from '../../domain/schema';
 
 /**
  * Os últimos sete dias num relance: o símbolo de cada data é o resultado do
@@ -36,14 +39,15 @@ function WeekStrip({ now }: { now: Date }) {
     });
     const first = keys[0].key;
     const pts = new Map(daySeries(data.moodEntries.filter((m) => m.at.slice(0, 10) >= first)).map((p) => [p.day, p]));
-    return keys.map((k) => ({ ...k, p: pts.get(k.key) }));
+    const th = data.preferences.showHardThoughts ? thoughtDaySet(data.hardThoughts, first) : new Set<string>();
+    return keys.map((k) => ({ ...k, p: pts.get(k.key), th: th.has(k.key) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.moodEntries, dayKey(now)]);
-  if (!days.some((d) => d.p)) return null;
+  }, [data.moodEntries, data.hardThoughts, data.preferences.showHardThoughts, dayKey(now)]);
+  if (!days.some((d) => d.p || d.th)) return null;
   return (
     <Section kicker="Últimos 7 dias" action={<button className="btn ghost sm" onClick={() => navigate('/trajetoria')}>Trajetória</button>}>
       <div className="week-strip" role="list">
-        {days.map(({ key, d, p }, i) => {
+        {days.map(({ key, d, p, th }, i) => {
           const name = `${WEEKDAYS[d.getDay()]}, ${d.getDate()}`;
           const v = p?.mood != null ? p.mood - 3 : null;
           return (
@@ -51,12 +55,13 @@ function WeekStrip({ now }: { now: Date }) {
               key={key}
               role="listitem"
               className={`week-day${i === 6 ? ' today' : ''}`}
-              disabled={!p}
-              aria-label={p ? `${name}: ${valenceLabel(v!, labels)}${p.records > 1 ? ` (resultado de ${p.records} registros)` : ''}` : `${name}: sem registro`}
+              disabled={!p && !th}
+              aria-label={`${p ? `${name}: ${valenceLabel(v!, labels)}${p.records > 1 ? ` (resultado de ${p.records} registros)` : ''}` : `${name}: sem registro de humor`}${th ? '; registro de pensamentos de morte ou de se machucar' : ''}`}
               onClick={() => navigate(`/diario?de=${key}&ate=${key}`)}
             >
               <span className="wd">{i === 6 ? 'hoje' : WEEKDAYS[d.getDay()].slice(0, 3).toLowerCase()}</span>
               {v != null ? <ValenceMark v={v} size={26} /> : <span className="week-empty" aria-hidden />}
+              {th && <span className="week-thought" aria-hidden />}
             </button>
           );
         })}
@@ -99,6 +104,13 @@ export function Today() {
 
   const todayKey = dayKey(now);
   const todays = data.moodEntries.filter((m) => m.at.slice(0, 10) === todayKey).sort((a, b) => b.at.localeCompare(a.at));
+  // Pensamentos de morte/autolesão de hoje, junto dos registros de humor (1.16).
+  const todaysThoughts = data.preferences.showHardThoughts ? thoughtsOn(data.hardThoughts, todayKey).reverse() : [];
+  const todayItems: Array<{ at: string; m?: MoodEntry; t?: HardThought }> = [...todays.map((m) => ({ at: m.at, m })), ...todaysThoughts.map((t) => ({ at: t.at, t }))].sort((a, b) =>
+    b.at.localeCompare(a.at),
+  );
+  // O último humor de hoje é de ANTES dos pensamentos? Então ele não diz como você está agora.
+  const moodBefore = todaysThoughts.length > 0 && (!todays.length || todays[0].at < todaysThoughts[0].at) ? (todays[0] ?? null) : undefined;
   const lettersReady = data.letters.filter((l) => l.openAt && !l.openedAt && l.openAt.slice(0, 10) <= todayKey);
   const upcoming = data.situations.filter((s) => isUpcoming(s, now)).sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''));
   const layer = useMemo(
@@ -187,11 +199,26 @@ export function Today() {
 
       <WeekStrip now={now} />
 
-      {todays.length > 0 && (
+      {todayItems.length > 0 && (
         <Section kicker="Registros de hoje">
+          {moodBefore !== undefined && (
+            <div className="card tight row" style={{ gap: 10, marginBottom: 10 }}>
+              <div className="grow small">
+                {moodBefore
+                  ? `Seu último humor de hoje (${valenceLabel(moodBefore.valence, labels).toLowerCase()}, ${timeLabel(moodBefore.at, moodBefore.timePrecision)}) é de antes desses pensamentos. Como você está agora?`
+                  : 'Você registrou pensamentos difíceis hoje. Quer registrar também como você está?'}
+              </div>
+              <button className="btn sm primary" onClick={() => setSheet({ open: true, valence: null, id: null })}>
+                Registrar
+              </button>
+            </div>
+          )}
           <div className="list">
-            {todays.map((m) => (
-              <button key={m.id} className="list-row" onClick={() => setSheet({ open: true, valence: null, id: m.id })}>
+            {todayItems.map(({ m, t }) =>
+              t ? (
+                <ThoughtListRow key={t.id} x={t} />
+              ) : (
+              m && <button key={m.id} className="list-row" onClick={() => setSheet({ open: true, valence: null, id: m.id })}>
                 <MoodDot v={m.valence} />
                 <div className="grow">
                   <div className="title">{valenceLabel(m.valence, labels)}</div>
@@ -203,7 +230,8 @@ export function Today() {
                 </div>
                 <span className="xs faint">{timeLabel(m.at, m.timePrecision)}</span>
               </button>
-            ))}
+              ),
+            )}
           </div>
         </Section>
       )}

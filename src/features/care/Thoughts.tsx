@@ -7,22 +7,26 @@
  * - O apoio é SEMPRE o mesmo, em qualquer registro (não depende do conteúdo, para não
  *   virar uma classificação de risco disfarçada). Só quando a pessoa diz que se machucou
  *   aparece a orientação de cuidar do ferimento — é uma informação prática, não um nível.
- * - Separado do resto: fora do Diário, da busca, da Trajetória, das sugestões e dos
+ * - Visível onde a pessoa olha (1.16): no início, no Diário, no gráfico de humor e na pauta
+ *   da próxima consulta — dá para desligar em Ajustes. Fora da busca, das sugestões e dos
  *   widgets; no PDF só se a pessoa escolher.
  */
 import { useMemo, useState } from 'react';
-import { ChevronRight, HeartHandshake, Phone, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { CalendarClock, ChevronRight, HeartHandshake, Phone, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { goBack, navigate, useRoute } from '../../app/router';
 import { store, useData } from '../../app/store';
 import { toast } from '../../app/toast';
 import { removeWithUndo } from '../../app/undo';
 import { valenceLabel } from '../../domain/scales';
 import { THOUGHT_DURATIONS, type HardThought, type ThoughtKind } from '../../domain/schema';
-import { sameDayMood, THOUGHT_DURATION_LABELS, THOUGHT_GROUPS, THOUGHT_LABELS, weeklyDays } from '../../domain/thoughts';
-import { AutoText, Field, fmtDate, MONTHS, Page, Section, useConfirm } from '../../ui/components';
+import { sameDayMood, THOUGHT_DURATION_LABELS, THOUGHT_GROUPS, THOUGHT_LABELS, thoughtAgendaUpdate, weeklyDays } from '../../domain/thoughts';
+import { upcoming, whoWithArticle } from '../../domain/care';
+import { dayKey } from '../../domain/util';
+import { AutoText, Field, fmtDate, MONTHS, Page, Section, Toggle, useConfirm } from '../../ui/components';
 import { ContextPicker, TagList, ValenceMark } from '../../ui/pickers';
 import { nowWhen, WhenPicker, type When } from '../../ui/WhenPicker';
 import { timeLabel } from '../journal/Journal';
+import { MoodSheet } from '../journal/MoodSheet';
 
 /** Apoio fixo: o mesmo texto para qualquer registro. */
 export function CrisisSupport({ selfHarmAct = false }: { selfHarmAct?: boolean }) {
@@ -89,7 +93,7 @@ function ThoughtsHome() {
       <div className="stack lg">
         <p className="small muted" style={{ margin: 0 }}>
           Para registrar quando aparecerem pensamentos sobre a morte, de não querer existir, de se matar ou de se machucar — e ver, com quem te acompanha, como eles vêm e vão. É um
-          registro seu, não uma avaliação: o app não pontua nem diz se você está em risco. Fica fora do Diário, da busca, da Trajetória e dos widgets.
+          registro seu, não uma avaliação: o app não pontua nem diz se você está em risco. Aparece no início, no Diário, no gráfico e na pauta da consulta (dá para esconder em Ajustes); fica fora da busca e dos widgets.
         </p>
         <CrisisSupport />
         <button className="btn primary block" onClick={() => navigate('/guia/pensamentos/novo')}>
@@ -188,14 +192,19 @@ type Draft = When & Pick<HardThought, 'kinds' | 'duration' | 'tags' | 'helped' |
 
 function ThoughtEditor({ id }: { id: string }) {
   const data = useData();
+  const route = useRoute();
   const existing = id !== 'novo' ? data.hardThoughts.find((x) => x.id === id) : undefined;
   const { ask, node } = useConfirm();
-  const [draft, setDraft] = useState<Draft>(() =>
-    existing
-      ? { at: existing.at, timePrecision: existing.timePrecision, kinds: existing.kinds, duration: existing.duration, tags: existing.tags, helped: existing.helped, note: existing.note }
-      : { ...nowWhen(), kinds: [], duration: null, tags: [], helped: '', note: '' },
-  );
+  const [draft, setDraft] = useState<Draft>(() => {
+    if (existing)
+      return { at: existing.at, timePrecision: existing.timePrecision, kinds: existing.kinds, duration: existing.duration, tags: existing.tags, helped: existing.helped, note: existing.note };
+    // Vindo do registro de humor (?de=humor&registro=id): mesmo momento e mesmo contexto.
+    const mood = route.query.get('registro') ? data.moodEntries.find((m) => m.id === route.query.get('registro')) : undefined;
+    return { ...(mood ? { at: mood.at, timePrecision: mood.timePrecision } : nowWhen()), kinds: [], duration: null, tags: mood ? [...mood.tags] : [], helped: '', note: '' };
+  });
+  const [toAgenda, setToAgenda] = useState(true);
   const [saved, setSaved] = useState<HardThought | null>(null);
+  const [moodOpen, setMoodOpen] = useState(false);
   const set = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
   const toggle = (k: ThoughtKind) => set({ kinds: draft.kinds.includes(k) ? draft.kinds.filter((x) => x !== k) : [...draft.kinds, k] });
 
@@ -215,16 +224,23 @@ function ThoughtEditor({ id }: { id: string }) {
             Ficou guardado só neste aparelho. Levar esses registros para quem te acompanha costuma ajudar a entender quando e por que esses pensamentos aparecem.
           </p>
           <CrisisSupport selfHarmAct={saved.kinds.includes('autolesao')} />
+          <SavedNext saved={saved} onMood={() => setMoodOpen(true)} />
           {saved.helped.trim() && <AddToPlan text={saved.helped.trim()} />}
           <button className="btn block" onClick={() => navigate('/guia/pensamentos', { replace: true })}>
             Ver meus registros
           </button>
         </div>
+        <MoodSheet open={moodOpen} onClose={() => setMoodOpen(false)} />
       </Page>
     );
 
   const save = () => {
     const x = store.upsert('hardThoughts', { ...existing, ...draft, helped: draft.helped.trim(), note: draft.note.trim() });
+    if (!existing && toAgenda) {
+      const u = thoughtAgendaUpdate(store.getState().data.agenda, x.at.slice(0, 10));
+      if (u.id) store.patch('agenda', u.id, { text: u.text, dates: u.dates });
+      else store.upsert('agenda', { text: u.text, dates: u.dates, forWhom: 'ambos', source: 'thoughts' });
+    }
     if (existing) {
       toast('Registro atualizado.');
       goBack('/guia/pensamentos');
@@ -291,6 +307,14 @@ function ThoughtEditor({ id }: { id: string }) {
         <Field label="Anotação" optional>
           <AutoText value={draft.note} onChange={(note) => set({ note })} placeholder="O que quiser lembrar ou levar para a consulta." minRows={2} />
         </Field>
+        {!existing && (
+          <Toggle
+            label="Levar para a pauta da próxima consulta"
+            help="Junta as datas num único assunto da pauta, para você não esquecer de contar. Sem o conteúdo — só as datas."
+            checked={toAgenda}
+            onChange={setToAgenda}
+          />
+        )}
         <button className="btn primary block" disabled={!draft.kinds.length} onClick={save}>
           {existing ? 'Salvar alterações' : 'Salvar'}
         </button>
@@ -299,6 +323,41 @@ function ThoughtEditor({ id }: { id: string }) {
       </div>
       {node}
     </Page>
+  );
+}
+
+/**
+ * Depois de salvar: o humor de agora (o último registro do dia pode ser de antes destes
+ * pensamentos — o app não muda nem cria um humor sozinho) e onde o registro foi parar.
+ */
+function SavedNext({ saved, onMood }: { saved: HardThought; onMood: () => void }) {
+  const data = useData();
+  const day = saved.at.slice(0, 10);
+  const today = day === dayKey(new Date());
+  const after = data.moodEntries.some((m) => m.at.slice(0, 10) === day && m.at >= saved.at);
+  const inAgenda = data.agenda.find((a) => a.source === 'thoughts' && !a.doneAt && a.dates.includes(day));
+  const next = upcoming(data.appointments)[0];
+  return (
+    <div className="stack" style={{ gap: 10 }}>
+      {today && !after && (
+        <div className="card tight row" style={{ gap: 10 }}>
+          <div className="grow small">Quer registrar também como você está agora? O humor fica do jeito que você escolher — o app não marca nada sozinho.</div>
+          <button className="btn sm primary" onClick={onMood}>
+            Como estou
+          </button>
+        </div>
+      )}
+      {inAgenda && (
+        <button className="card tight row" style={{ gap: 10, textAlign: 'left' }} onClick={() => navigate(next ? `/guia/consulta/${next.id}` : '/guia?t=acompanhamento')}>
+          <CalendarClock size={18} aria-hidden />
+          <div className="grow small">
+            Está na pauta {next ? `da consulta ${next.forWhom === 'outro' ? '' : `com ${whoWithArticle(next.forWhom, next.professionalGender)} `}de ${fmtDate(next.date)}` : 'da próxima consulta'}
+            {inAgenda.dates.length > 1 ? `, com ${inAgenda.dates.length} datas` : ''}.
+          </div>
+          <ChevronRight className="chev" size={18} />
+        </button>
+      )}
+    </div>
   );
 }
 

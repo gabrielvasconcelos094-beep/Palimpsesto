@@ -403,6 +403,8 @@ export const AgendaItemSchema = z.looseObject({
   appointmentId: id.nullable().default(null),
   /** Dias relacionados ("quando aconteceu"), para abrir os registros na consulta. */
   dates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).max(60).default([]),
+  /** Criado pelo app (1.16): "thoughts" = assunto que junta os registros de pensamentos difíceis. */
+  source: z.enum(['thoughts']).nullable().default(null),
 });
 export type AgendaItem = Known<z.infer<typeof AgendaItemSchema>>;
 
@@ -497,7 +499,7 @@ export type Medication = Known<z.infer<typeof MedicationSchema>>;
  * Columbia, C-SSRS: desejo de não existir, pensar em se matar, pensar em como, intenção;
  * e autolesão). NÃO é a escala: não há pontuação, nível nem classificação de risco —
  * diretrizes recentes (NICE NG225, 2022) desaconselham prever risco com escalas.
- * Ficam fora do Diário, da busca, da Trajetória, das sugestões e dos widgets.
+ * Desde a 1.16 aparecem no início, no Diário, no gráfico e na pauta (preferência showHardThoughts); seguem fora da busca, das sugestões e dos widgets.
  */
 export const THOUGHT_KINDS = ['morte', 'nao_existir', 'suicidio', 'como', 'intencao', 'autolesao_vontade', 'autolesao'] as const;
 export type ThoughtKind = (typeof THOUGHT_KINDS)[number];
@@ -588,6 +590,11 @@ export const PreferencesSchema = z.looseObject({
   showInsights: z.boolean().default(true),
   /** Observações sugeridas que o usuário ocultou (por id). */
   dismissedInsights: z.array(z.string().max(200)).max(500).default([]),
+  /**
+   * Registros de pensamentos de morte e autolesão visíveis no início, no Diário e no gráfico
+   * (1.16). Desligado, eles ficam só na própria página — para quem divide o celular.
+   */
+  showHardThoughts: z.boolean().default(true),
   /** Revisão do conteúdo nativo do Mapa já aplicada a estes dados (ver seed.ts). */
   seedRevision: z.number().int().min(0).default(0),
 });

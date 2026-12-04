@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { useData } from '../../app/store';
+import { thoughtDaySet } from '../../domain/thoughts';
 import { navigate } from '../../app/router';
 import { changes, buildSeries, gapCount, type SeriesMode } from '../../domain/series';
 import { Segmented } from '../../ui/components';
@@ -11,6 +13,8 @@ import { useTrajectory } from './useTrajectory';
  */
 export function OscillationPanel({ compact }: { compact?: boolean }) {
   const t = useTrajectory();
+  const data = useData();
+  const thoughtDays = useMemo(() => (data.preferences.showHardThoughts ? thoughtDaySet(data.hardThoughts) : undefined), [data.hardThoughts, data.preferences.showHardThoughts]);
   const hasEnergy = t.entries.some((m) => m.energy);
   const [showMood, setShowMood] = useState(true);
   const [showEnergy, setShowEnergy] = useState(true);
@@ -46,7 +50,7 @@ export function OscillationPanel({ compact }: { compact?: boolean }) {
           ]}
         />
       )}
-      <LineChart points={points} showMood={moodOn} showEnergy={energyOn} from={t.range.from} to={t.range.to} mode={mode} height={compact ? 204 : 254} />
+      <LineChart points={points} showMood={moodOn} showEnergy={energyOn} from={t.range.from} to={t.range.to} mode={mode} height={compact ? 204 : 254} thoughtDays={thoughtDays} />
 
       {compact ? (
         <button className="btn ghost sm" style={{ alignSelf: 'flex-start', paddingLeft: 0 }} onClick={() => navigate('/trajetoria/oscilacoes')}>

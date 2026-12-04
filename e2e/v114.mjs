@@ -54,13 +54,15 @@ await go('/guia/pensamentos/novo');
 await page.getByRole('button', { name: 'Me machuquei' }).click();
 await page.getByText(/se machucou, cuide do ferimento/).waitFor();
 
-step('privacidade: fora da busca e do Diário');
+step('privacidade: fora da busca; no Diário só com a preferência ligada (1.16)');
 await page.evaluate(() => window.__pal.store.upsert('hardThoughts', { at: '2026-11-20T22:00:00', timePrecision: 'exact', kinds: ['morte'], note: 'palavraSecretaABC' }));
 await go('/busca');
 await page.getByRole('searchbox').or(page.getByRole('textbox')).first().fill('palavraSecretaABC');
 await page.getByText('Nada encontrado para “palavraSecretaABC”.').waitFor();
+await page.evaluate(() => window.__pal.store.setPreferences({ showHardThoughts: false }));
 await go('/diario');
 assert.equal(await page.getByText(/Desejei não existir/).count(), 0);
+await page.evaluate(() => window.__pal.store.setPreferences({ showHardThoughts: true }));
 
 step('histórico: semanas e o humor do mesmo dia; editar e excluir com desfazer');
 const today = await day(0);
