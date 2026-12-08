@@ -15,6 +15,7 @@ const E = (at: string, valence: number, energy: number | null = null, extra: Par
   indicators: {},
   tags: [],
   itemIds: [],
+  personIds: [],
   note: '',
   ...extra,
 });

@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, Sparkles, Trash2 } from 'lucide-react';
+import { ChevronDown, Pencil, Sparkles, Trash2 } from 'lucide-react';
 import { navigate } from '../../app/router';
 import { store, useData } from '../../app/store';
 import { removeWithUndo } from '../../app/undo';
 import { toast } from '../../app/toast';
 import type { IndicatorKey, MoodEntry } from '../../domain/schema';
-import { INDICATORS, SLEEP_QUALITY } from '../../domain/scales';
+import { energyLabel, INDICATORS, SLEEP_QUALITY, valenceLabel } from '../../domain/scales';
 import { composeAt, dayKey } from '../../domain/util';
 import { Field, AutoText, Sheet, fmtDate, useConfirm } from '../../ui/components';
-import { ActivityPicker, ContextPicker, EmotionPicker, EnergyPicker, LevelPicker, ValencePicker } from '../../ui/pickers';
+import { ActivityPicker, ContextPicker, EmotionPicker, EnergyBars, EnergyPicker, LevelPicker, TagList, ValenceMark, ValencePicker } from '../../ui/pickers';
+import { timeLabel } from './Journal';
+import { PersonPicker } from '../map/Relations';
 import { nowWhen, WhenPicker } from '../../ui/WhenPicker';
 import { nightLabel, sleepOf, SleepFields, type SleepValue } from '../../ui/SleepFields';
 
@@ -22,6 +24,7 @@ const blank = (valence: number | null, day?: string | null): Draft => ({
   indicators: {},
   tags: [],
   itemIds: [],
+  personIds: [],
   note: '',
 });
 
@@ -53,6 +56,8 @@ export function MoodSheet(props: { open: boolean; onClose: () => void; initialVa
   // "Também tive pensamentos de morte…": ao salvar, abre esse registro com o mesmo momento.
   const [thoughts, setThoughts] = useState(false);
   const [pickerKey, setPickerKey] = useState(0);
+  // Abrir um registro existente é consultar; editar pede "Editar" (1.17). Fechar a leitura não muda nada.
+  const [editing, setEditing] = useState(!existing);
   // Sono: a noite da DATA do registro (uma por data), não um campo do registro.
   const [sleep, setSleep] = useState<SleepValue>(() => sleepOf(undefined));
   const [sleepTouched, setSleepTouched] = useState(false);
@@ -73,6 +78,7 @@ export function MoodSheet(props: { open: boolean; onClose: () => void; initialVa
     setMore(!!ex && Object.keys(ex.indicators).length > 0);
     setSleepOpen(false);
     setThoughts(false);
+    setEditing(!ex);
     setPickerKey((k) => k + 1);
   }, [props.open, props.entryId, props.initialValence, props.initialDay]);
 
@@ -80,7 +86,8 @@ export function MoodSheet(props: { open: boolean; onClose: () => void; initialVa
   const save = () => {
     const saved = store.upsert('moodEntries', draft as MoodEntry);
     if (sleepTouched) store.setSleep(sleepDate, sleep);
-    props.onClose();
+    if (existing) setEditing(false);
+    else props.onClose();
     if (thoughts) navigate(`/guia/pensamentos/novo?registro=${saved.id}`);
     else toast(existing ? 'Registro atualizado.' : 'Registrado.');
   };
@@ -93,6 +100,39 @@ export function MoodSheet(props: { open: boolean; onClose: () => void; initialVa
   };
   const retro = draft.at.slice(0, 10) !== dayKey(new Date()) || draft.timePrecision !== 'exact';
   const linkedDiscoveries = existing ? data.discoveries.filter((d) => d.moodEntryIds.includes(existing.id)) : [];
+
+  if (existing && !editing)
+    return (
+      <Sheet open={props.open} onClose={props.onClose} title="Registro de humor">
+        <MoodView m={existing} />
+        <div className="stack" style={{ gap: 6, marginTop: 16 }}>
+          {linkedDiscoveries.map((d) => (
+            <p key={d.id} className="xs" style={{ margin: 0 }}>
+              Sustenta a descoberta “{d.title}”
+            </p>
+          ))}
+          <button
+            className="btn ghost sm"
+            style={{ alignSelf: 'flex-start', paddingLeft: 0 }}
+            onClick={() => {
+              props.onClose();
+              navigate(`/mapa/descoberta/nova?registro=${existing.id}`);
+            }}
+          >
+            <Sparkles size={14} /> Anotar uma descoberta a partir deste registro
+          </button>
+        </div>
+        <div className="row sheet-actions">
+          <button className="icon-btn" aria-label="Excluir registro" onClick={remove} style={{ color: 'var(--danger)' }}>
+            <Trash2 size={20} />
+          </button>
+          <button className="btn block" onClick={() => setEditing(true)}>
+            <Pencil size={16} /> Editar
+          </button>
+        </div>
+        {node}
+      </Sheet>
+    );
 
   return (
     <Sheet open={props.open} onClose={props.onClose} title={existing ? 'Editar registro' : retro ? 'Como você estava?' : 'Como você está?'}>
@@ -134,6 +174,10 @@ export function MoodSheet(props: { open: boolean; onClose: () => void; initialVa
             </Field>
             <Field label="O que aconteceu?" optional>
               <AutoText value={draft.note} onChange={(note) => set({ note })} placeholder="Ex.: fiquei frustrado com uma dificuldade no trabalho." minRows={2} />
+            </Field>
+
+            <Field label="Pessoas" optional help="Quem teve a ver com este momento. Aparecem no Círculo das Relações (Mapa).">
+              <PersonPicker value={draft.personIds ?? []} onChange={(personIds) => set({ personIds })} />
             </Field>
 
             <Field label="O que você fez ou estava fazendo?" optional help="Atividades ficam no seu repertório e alimentam a Trajetória.">
@@ -196,31 +240,25 @@ export function MoodSheet(props: { open: boolean; onClose: () => void; initialVa
           </>
         )}
 
-        {existing && (
-          <div className="stack" style={{ gap: 6 }}>
-            <RecordMeta createdAt={existing.createdAt} updatedAt={existing.updatedAt} at={existing.at} />
-            {linkedDiscoveries.map((d) => (
-              <p key={d.id} className="xs" style={{ margin: 0 }}>
-                Sustenta a descoberta “{d.title}”
-              </p>
-            ))}
-            <button
-              className="btn ghost sm"
-              style={{ alignSelf: 'flex-start', paddingLeft: 0 }}
-              onClick={() => {
-                props.onClose();
-                navigate(`/mapa/descoberta/nova?registro=${existing.id}`);
-              }}
-            >
-              <Sparkles size={14} /> Anotar uma descoberta a partir deste registro
-            </button>
-          </div>
-        )}
+        {existing && <RecordMeta createdAt={existing.createdAt} updatedAt={existing.updatedAt} at={existing.at} />}
 
         <div className="row sheet-actions">
           {existing && (
             <button className="icon-btn" aria-label="Excluir registro" onClick={remove} style={{ color: 'var(--danger)' }}>
               <Trash2 size={20} />
+            </button>
+          )}
+          {existing && (
+            <button
+              className="btn"
+              onClick={() => {
+                setDraft({ ...existing });
+                setSleep(sleepOf(store.getState().data.sleepLogs.find((x) => x.date === existing.at.slice(0, 10))));
+                setSleepTouched(false);
+                setEditing(false);
+              }}
+            >
+              Cancelar
             </button>
           )}
           <button className="btn primary block" disabled={!picked} onClick={save}>
@@ -230,5 +268,85 @@ export function MoodSheet(props: { open: boolean; onClose: () => void; initialVa
       </div>
       {node}
     </Sheet>
+  );
+}
+
+/** Leitura de um registro de humor: o que foi registrado, organizado, sem campos editáveis. */
+export function MoodView({ m }: { m: MoodEntry }) {
+  const data = useData();
+  const prefs = data.preferences;
+  const emo = new Map(data.emotions.map((e) => [e.id, e.label]));
+  const items = new Map(data.repertoire.map((r) => [r.id, r.name]));
+  const people = new Map(data.people.map((p) => [p.id, p.name]));
+  const night = prefs.trackSleep ? data.sleepLogs.find((x) => x.date === m.at.slice(0, 10)) : undefined;
+  const ind = Object.entries(m.indicators) as Array<[IndicatorKey, number]>;
+  return (
+    <div className="stack lg">
+      <div className="row" style={{ gap: 12 }}>
+        <ValenceMark v={m.valence} size={40} />
+        <div>
+          <div className="h3">{valenceLabel(m.valence, prefs.valenceLabels)}</div>
+          <div className="small muted">
+            {fmtDate(m.at.slice(0, 10), { weekday: true, withYear: true })} · {timeLabel(m.at, m.timePrecision)}
+          </div>
+        </div>
+      </div>
+      <dl className="view-fields">
+        {m.emotionIds.length > 0 && (
+          <div>
+            <dt>Emoções</dt>
+            <dd>{m.emotionIds.map((id) => emo.get(id)).filter(Boolean).join(', ')}</dd>
+          </div>
+        )}
+        {m.energy && (
+          <div>
+            <dt>Energia</dt>
+            <dd className="row" style={{ gap: 8 }}>
+              <EnergyBars e={m.energy} size={16} /> {energyLabel(m.energy, prefs.energyLabels)}
+            </dd>
+          </div>
+        )}
+        {m.tags.length > 0 && (
+          <div>
+            <dt>Contexto</dt>
+            <dd>
+              <TagList tags={m.tags} />
+            </dd>
+          </div>
+        )}
+        {m.note.trim() && (
+          <div>
+            <dt>O que aconteceu</dt>
+            <dd style={{ whiteSpace: 'pre-wrap' }}>{m.note}</dd>
+          </div>
+        )}
+        {(m.personIds ?? []).some((id) => people.has(id)) && (
+          <div>
+            <dt>Pessoas</dt>
+            <dd>{(m.personIds ?? []).map((id) => people.get(id)).filter(Boolean).join(', ')}</dd>
+          </div>
+        )}
+        {m.itemIds.length > 0 && (
+          <div>
+            <dt>O que você fez ou estava fazendo</dt>
+            <dd>{m.itemIds.map((id) => items.get(id)).filter(Boolean).join(', ')}</dd>
+          </div>
+        )}
+        {night && (night.hours != null || night.quality != null) && (
+          <div>
+            <dt>Sono · {nightLabel(night.date).replace('Noite de ', 'noite de ')}</dt>
+            <dd>{[night.hours != null ? `${String(night.hours).replace('.', ',')} h` : null, night.quality != null ? SLEEP_QUALITY[night.quality - 1].label.toLowerCase() : null].filter(Boolean).join(' · ')}</dd>
+          </div>
+        )}
+        {ind.map(([k, v]) => (
+          <div key={k}>
+            <dt>{INDICATORS[k].label}</dt>
+            <dd>{INDICATORS[k].levels[v - 1] ?? v}</dd>
+          </div>
+        ))}
+      </dl>
+      {!m.emotionIds.length && !m.energy && !m.tags.length && !m.note.trim() && !m.itemIds.length && !(m.personIds ?? []).length && !ind.length && <p className="small faint" style={{ margin: 0 }}>Sem detalhes além do humor.</p>}
+      <RecordMeta createdAt={m.createdAt} updatedAt={m.updatedAt} at={m.at} />
+    </div>
   );
 }

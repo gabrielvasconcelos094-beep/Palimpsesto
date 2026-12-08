@@ -84,11 +84,17 @@ assert.deepEqual(oct3.map((x) => x.at.slice(11, 16)).sort(), ['08:15', '21:40'])
 step('editar registro antigo: muda data e categoria, preserva a data de criação');
 const old = oct3.find((x) => x.at.includes('08:15'));
 await go(`/diario?registro=${old.id}`);
+// 1.17: abrir mostra a leitura; editar pede "Editar"; fechar a leitura não muda nada.
+await page.getByRole('dialog', { name: 'Registro de humor' }).waitFor();
+await page.getByRole('button', { name: 'Editar', exact: true }).click();
 await page.getByText('Editar registro').waitFor();
 await page.getByRole('button', { name: 'Outra data' }).click();
 await page.getByLabel('Data', { exact: true }).fill('2026-10-02');
 await page.getByRole('radio', { name: 'Intermediário', exact: true }).click();
 await page.getByRole('button', { name: 'Salvar alterações' }).click();
+// Salvo, volta para a leitura do registro já alterado.
+await page.getByRole('dialog', { name: 'Registro de humor' }).getByText('Intermediário').waitFor();
+await page.getByRole('button', { name: 'Fechar' }).click();
 d = await data();
 const edited = d.moodEntries.find((x) => x.id === old.id);
 assert.equal(edited.at.slice(0, 10), '2026-10-02');

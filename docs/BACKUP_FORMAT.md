@@ -56,7 +56,7 @@ essa verificação, mas continua validando o esquema.
 - `payload` decifrado é **exatamente** o arquivo simples da seção 1 (texto UTF-8).
 - Senha errada e arquivo adulterado produzem o mesmo erro (GCM não distingue os casos).
 
-## 3. Conteúdo de `data` (esquema 5)
+## 3. Conteúdo de `data` (esquema 6)
 
 Todas as entidades têm `id` (UUID), `createdAt` e `updatedAt` (ISO 8601, instantes em UTC:
 quando o registro foi escrito e alterado). Relações são feitas **por id**, nunca por texto.
@@ -77,7 +77,7 @@ Datas "de calendário" usam `YYYY-MM-DD`.
 
 | Coleção | Conteúdo | Relações |
 |---|---|---|
-| `moodEntries` | Registros de humor: `at`, `timePrecision`, `valence` (−2…+2), `energy` (1…5 ou `null`), `emotionIds`, `indicators` (`anxiety`, `irritability`, `overload`, `loneliness`: 1…5), `tags` (contexto), `itemIds` (atividades), `note` | `emotionIds → emotions`, `itemIds → repertoire` |
+| `moodEntries` | Registros de humor: `at`, `timePrecision`, `valence` (−2…+2), `energy` (1…5 ou `null`), `emotionIds`, `indicators` (`anxiety`, `irritability`, `overload`, `loneliness`: 1…5), `tags` (contexto), `itemIds` (atividades), `personIds` (pessoas do Círculo; 1.17), `note` | `emotionIds → emotions`, `itemIds → repertoire`, `personIds → people` |
 | `emotions` | Emoções nativas (`builtIn`, ids `emo.*`) e personalizadas; `hidden`; guia pessoal (1.9): `signals`, `helps`, `worsens` | — |
 | `experiences` | Experiências (`at`, `timePrecision`): o que aconteceu, `feelingBefore`/`feelingAfter` (−2…+2), o que fez/ajudou/piorou, aprendizado, `tags`; registro de pensamentos (1.9): `intensityBefore`/`intensityAfter` e `beliefBefore`/`beliefAfter` (0–100 ou `null`), `thoughts`, `distortions`, `evidenceFor`, `evidenceAgainst`, `alternativeThought` | `situationId → situations` |
 | `repertoire` | Itens do repertório: `kind` = `resource` (faz bem), `strategy`, `activity` (atividade), `drain` (desgasta); categoria, circunstâncias, efeito, frequência percebida (1…4) | — |
@@ -94,6 +94,7 @@ Datas "de calendário" usam `YYYY-MM-DD`.
 | `appointments` | Consultas (1.8): `date`, `time`, `forWhom` (`psiquiatria`, `psicologia`, `outro`), `professionalGender` (`f`, `m` ou `null`; 1.10), `professional`, `place`, `status` (`scheduled`, `done`, `canceled`), `reminderMinutes` (ou `null`), `reminderShowsType`, antes: `sinceLast`, `questions`, `requests` (`receita`, `atestado`, `exames`, `relatorio`, `outro`); depois: `observations`, `agreements` | — |
 | `medications` | Medicamentos (1.8; esquema 4): `name`, `purpose`, `prescriber`, `startDate` (data aproximada — `AAAA-MM-DD`, `AAAA-MM` ou `AAAA` — ou `null` = não se lembra), `endDate` (data aproximada; `null` = em uso, ou parou sem lembrar quando), `endUnknown` (`true` = parou, data desconhecida), `stopReason` (`efeitos`, `sem_efeito`, `melhora`, `troca`, `custo`, `outro`, `nao_lembra`; `null` = não informado), `stopNote` (observações sobre a interrupção), `doses` (histórico: `date` aproximada ou `null`, `dose`, `doseUnknown`, `schedule`, `note`; a primeira é a inicial, a última a atual), `notes` (observações datadas) | — |
 | `hardThoughts` | Pensamentos de morte e autolesão (1.14; esquema 5): `at`, `timePrecision`, `kinds` (ao menos um de `morte`, `nao_existir`, `suicidio`, `como`, `intencao`, `autolesao_vontade`, `autolesao`), `duration` (`instantes`, `menos_1h`, `horas`, `maior_parte` ou `null`), `tags`, `helped`, `note`. Descritivo: sem pontuação nem nível. | — |
+| `people` | Círculo das Relações (1.17; esquema 6): `name`, `group` (`familia`, `parceria`, `amizade`, `trabalho`, `estudos`, `cuidado`, `outro`), textos livres `feel`, `good`, `hard`, `valued`, `difficult`, e `history`: momentos datados `{date, ring, support, strain, note}` — `ring` ∈ `inner`, `middle`, `outer`, `outside`; `support` e `strain` de 0 a 3, separados. Um momento por data; atualizar acrescenta, não apaga. Sem momentos = ainda sem lugar no círculo. | — |
 | `assessments` | Questionários respondidos (1.6): `instrument` (`phq9`, `gad7`), `date` (AAAA-MM-DD), `answers` (0–3 por item; 9 no PHQ-9, 7 no GAD-7), `difficulty` (0–3 ou `null`), `note` | — |
 | `agenda` | Assuntos para a consulta (1.6): `text`, `forWhom` (`psiquiatria`, `psicologia`, `ambos`, `outro`), `doneAt` (data em que foi conversado ou `null`), `outcome`, `appointmentId` (consulta em que foi conversado), `dates` (dias relacionados) | — |
 | `safetyPlans` | Plano de segurança (1.6; no máximo um): listas de texto `warningSigns`, `copingAlone`, `distractions`, `helpers`, `professionals`, `safeEnvironment`, `reasons` | — |
@@ -156,6 +157,12 @@ atômica: se falhar, os dados anteriores permanecem.
   `"sleep"` sai de `enabledIndicators`.
 - Como em toda migração, o arquivo original e uma cópia de segurança são guardados antes.
 - Na importação e na mesclagem, duas noites na mesma data viram uma (fica a alterada por último).
+
+### Migração 5 → 6 (app 1.17.0) — Círculo das Relações
+
+- Acrescenta a coleção `people` vazia e `personIds: []` em cada registro de humor. Nada mais muda.
+- Na importação e na mesclagem, marcações de pessoas que não existem são retiradas e momentos
+  repetidos na mesma data viram um.
 
 ### Migração 4 → 5 (app 1.14.0) — pensamentos de morte e autolesão
 

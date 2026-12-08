@@ -12,15 +12,18 @@
  *   widgets; no PDF só se a pessoa escolher.
  */
 import { useMemo, useState } from 'react';
-import { CalendarClock, ChevronRight, HeartHandshake, Phone, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { CalendarClock, ChevronDown, ChevronRight, HeartHandshake, Pencil, Phone, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { goBack, navigate, useRoute } from '../../app/router';
 import { store, useData } from '../../app/store';
 import { toast } from '../../app/toast';
 import { removeWithUndo } from '../../app/undo';
 import { valenceLabel } from '../../domain/scales';
 import { THOUGHT_DURATIONS, type HardThought, type ThoughtKind } from '../../domain/schema';
-import { sameDayMood, THOUGHT_DURATION_LABELS, THOUGHT_GROUPS, THOUGHT_LABELS, thoughtAgendaUpdate, weeklyDays } from '../../domain/thoughts';
-import { upcoming, whoWithArticle } from '../../domain/care';
+import { kindDates, sameDayMood, THOUGHT_DURATION_LABELS, THOUGHT_GROUPS, THOUGHT_LABELS, thoughtAgendaReconcile, thoughtAgendaUpdate, thoughtDatesMissingFromAgenda, thoughtsBetween, weeklyDays } from '../../domain/thoughts';
+import { agendaFor, upcoming, whoWithArticle } from '../../domain/care';
+import type { Appointment } from '../../domain/schema';
+import { RecordMeta } from '../journal/MoodSheet';
+import { ThoughtListRow } from './ThoughtListRow';
 import { dayKey } from '../../domain/util';
 import { AutoText, Field, fmtDate, MONTHS, Page, Section, Toggle, useConfirm } from '../../ui/components';
 import { ContextPicker, TagList, ValenceMark } from '../../ui/pickers';
@@ -203,6 +206,8 @@ function ThoughtEditor({ id }: { id: string }) {
     return { ...(mood ? { at: mood.at, timePrecision: mood.timePrecision } : nowWhen()), kinds: [], duration: null, tags: mood ? [...mood.tags] : [], helped: '', note: '' };
   });
   const [toAgenda, setToAgenda] = useState(true);
+  // Abrir um registro é consultar; editar pede um toque em "Editar" (1.17).
+  const [editing, setEditing] = useState(!existing);
   const [saved, setSaved] = useState<HardThought | null>(null);
   const [moodOpen, setMoodOpen] = useState(false);
   const set = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
@@ -234,8 +239,42 @@ function ThoughtEditor({ id }: { id: string }) {
       </Page>
     );
 
+  const remove = async () => {
+    if (!existing) return;
+    if (await ask({ title: 'Excluir este registro?', body: 'Dá para desfazer logo em seguida.', confirm: 'Excluir', danger: true })) {
+      removeWithUndo('hardThoughts', existing.id, 'Registro excluído.');
+      syncAgenda();
+      goBack('/guia/pensamentos');
+    }
+  };
+
+  if (existing && !editing)
+    return (
+      <Page
+        back="/guia/pensamentos"
+        noNav
+        kicker="Pensamentos de morte e autolesão"
+        title={fmtDate(existing.at.slice(0, 10), { weekday: true, withYear: true })}
+        ghost="cuidado"
+        actions={
+          <>
+            <button className="btn ghost sm" onClick={() => setEditing(true)}>
+              <Pencil size={15} /> Editar
+            </button>
+            <button className="icon-btn" aria-label="Excluir registro" style={{ color: 'var(--danger)' }} onClick={remove}>
+              <Trash2 size={19} />
+            </button>
+          </>
+        }
+      >
+        <ThoughtView x={existing} />
+        {node}
+      </Page>
+    );
+
   const save = () => {
     const x = store.upsert('hardThoughts', { ...existing, ...draft, helped: draft.helped.trim(), note: draft.note.trim() });
+    if (existing && existing.at.slice(0, 10) !== x.at.slice(0, 10)) syncAgenda({ from: existing.at.slice(0, 10), to: x.at.slice(0, 10) });
     if (!existing && toAgenda) {
       const u = thoughtAgendaUpdate(store.getState().data.agenda, x.at.slice(0, 10));
       if (u.id) store.patch('agenda', u.id, { text: u.text, dates: u.dates });
@@ -243,7 +282,7 @@ function ThoughtEditor({ id }: { id: string }) {
     }
     if (existing) {
       toast('Registro atualizado.');
-      goBack('/guia/pensamentos');
+      setEditing(false);
     } else {
       setSaved(x);
       // A confirmação fica no endereço do registro: "Registrar" de novo abre um formulário limpo.
@@ -260,17 +299,7 @@ function ThoughtEditor({ id }: { id: string }) {
       ghost="cuidado"
       actions={
         existing && (
-          <button
-            className="icon-btn"
-            aria-label="Excluir registro"
-            style={{ color: 'var(--danger)' }}
-            onClick={async () => {
-              if (await ask({ title: 'Excluir este registro?', body: 'Dá para desfazer logo em seguida.', confirm: 'Excluir', danger: true })) {
-                removeWithUndo('hardThoughts', existing.id, 'Registro excluído.');
-                goBack('/guia/pensamentos');
-              }
-            }}
-          >
+          <button className="icon-btn" aria-label="Excluir registro" style={{ color: 'var(--danger)' }} onClick={remove}>
             <Trash2 size={19} />
           </button>
         )
@@ -318,11 +347,174 @@ function ThoughtEditor({ id }: { id: string }) {
         <button className="btn primary block" disabled={!draft.kinds.length} onClick={save}>
           {existing ? 'Salvar alterações' : 'Salvar'}
         </button>
+        {existing && (
+          <button
+            className="btn ghost block"
+            onClick={() => {
+              setDraft({ at: existing.at, timePrecision: existing.timePrecision, kinds: existing.kinds, duration: existing.duration, tags: existing.tags, helped: existing.helped, note: existing.note });
+              setEditing(false);
+            }}
+          >
+            Cancelar
+          </button>
+        )}
         {!draft.kinds.length && <p className="xs faint" style={{ margin: 0 }}>Marque ao menos um dos itens acima.</p>}
         <CrisisSupport selfHarmAct={draft.kinds.includes('autolesao')} />
       </div>
       {node}
     </Page>
+  );
+}
+
+/** A pauta acompanha os registros: datas sem registro saem; uma data mudada vai junto. */
+function syncAgenda(moved?: { from: string; to: string }) {
+  const d = store.getState().data;
+  const r = thoughtAgendaReconcile(d.agenda, d.hardThoughts, moved);
+  if (!r) return;
+  if (r.remove) store.remove('agenda', r.id);
+  else store.patch('agenda', r.id, { text: r.text, dates: r.dates });
+}
+
+/** Consulta de um registro, sem campos editáveis. */
+function ThoughtView({ x }: { x: HardThought }) {
+  const data = useData();
+  const mood = sameDayMood(data.moodEntries, x.at.slice(0, 10));
+  const emo = new Map(data.emotions.map((e) => [e.id, e.label.toLowerCase()]));
+  const inAgenda = data.agenda.find((a) => a.source === 'thoughts' && a.dates.includes(x.at.slice(0, 10)));
+  return (
+    <div className="stack lg">
+      <dl className="view-fields">
+        <div>
+          <dt>Quando</dt>
+          <dd>
+            {timeLabel(x.at, x.timePrecision)}
+            {x.duration ? ` · durou ${THOUGHT_DURATION_LABELS[x.duration].toLowerCase()}` : ''}
+          </dd>
+        </div>
+        <div>
+          <dt>O que veio</dt>
+          <dd>
+            <ul className="plain-list">
+              {x.kinds.map((k) => (
+                <li key={k}>{THOUGHT_LABELS[k]}</li>
+              ))}
+            </ul>
+          </dd>
+        </div>
+        {x.tags.length > 0 && (
+          <div>
+            <dt>Contexto</dt>
+            <dd>
+              <TagList tags={x.tags} />
+            </dd>
+          </div>
+        )}
+        {x.helped.trim() && (
+          <div>
+            <dt>O que ajudou ou o que você fez</dt>
+            <dd style={{ whiteSpace: 'pre-wrap' }}>{x.helped}</dd>
+          </div>
+        )}
+        {x.note.trim() && (
+          <div>
+            <dt>Anotação</dt>
+            <dd style={{ whiteSpace: 'pre-wrap' }}>{x.note}</dd>
+          </div>
+        )}
+        {mood.records > 0 && mood.result !== null && (
+          <div>
+            <dt>Humor nesse dia</dt>
+            <dd className="row" style={{ gap: 6 }}>
+              <ValenceMark v={mood.result} size={18} />
+              {valenceLabel(mood.result, data.preferences.valenceLabels)}
+              {mood.emotionIds.length ? ` · ${mood.emotionIds.map((id) => emo.get(id)).filter(Boolean).slice(0, 3).join(', ')}` : ''}
+            </dd>
+          </div>
+        )}
+        {inAgenda && (
+          <div>
+            <dt>Pauta</dt>
+            <dd>{inAgenda.doneAt ? `Conversado na consulta (${fmtDate(inAgenda.doneAt, { short: true })}).` : 'Na pauta da próxima consulta.'}</dd>
+          </div>
+        )}
+      </dl>
+      <RecordMeta createdAt={x.createdAt} updatedAt={x.updatedAt} at={x.at} />
+      <CrisisSupport selfHarmAct={x.kinds.includes('autolesao')} />
+    </div>
+  );
+}
+
+/**
+ * Na consulta (Antes e Durante): os registros do período, lidos diretamente dos dados — não
+ * de uma cópia. Fechado por padrão (a tela pode estar à vista de outra pessoa); abre com um
+ * toque. Mostra o que ficou fora da pauta e permite acrescentar.
+ */
+export function SessionThoughts({ a, from, to }: { a: Appointment; from: string; to: string }) {
+  const data = useData();
+  const [open, setOpen] = useState(false);
+  const list = useMemo(() => thoughtsBetween(data.hardThoughts, from, to), [data.hardThoughts, from, to]);
+  if (!list.length) return null;
+  const dates = new Set(list.map((x) => x.at.slice(0, 10))).size;
+  const missing = thoughtDatesMissingFromAgenda(data.agenda, data.hardThoughts, from, to);
+  const openItem = data.agenda.find((x) => x.source === 'thoughts' && !x.doneAt);
+  const visibleHere = !!openItem && agendaFor([openItem], a).length > 0;
+  const addMissing = () => {
+    let agenda = store.getState().data.agenda;
+    for (const d of missing) {
+      const u = thoughtAgendaUpdate(agenda, d);
+      if (u.id) store.patch('agenda', u.id, { text: u.text, dates: u.dates });
+      else store.upsert('agenda', { text: u.text, dates: u.dates, forWhom: 'ambos', source: 'thoughts' });
+      agenda = store.getState().data.agenda;
+    }
+    toast(`Acrescentado à pauta (${missing.length} ${missing.length === 1 ? 'data' : 'datas'}).`);
+  };
+  return (
+    <div className="card tight stack" style={{ gap: 10, boxShadow: 'inset 3px 0 0 var(--danger)' }}>
+      <button
+        className="row between"
+        style={{ background: 'none', border: 0, padding: 0, font: 'inherit', color: 'inherit', textAlign: 'left', cursor: 'pointer' }}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <span>
+          <span className="small" style={{ fontWeight: 600, display: 'block' }}>
+            Pensamentos de morte ou autolesão no período
+          </span>
+          <span className="xs muted">
+            {dates} {dates === 1 ? 'data' : 'datas'}, {list.length} {list.length === 1 ? 'registro' : 'registros'} · {open ? 'toque para fechar' : 'toque para ver'}
+          </span>
+        </span>
+        <ChevronDown size={16} style={{ transform: open ? 'rotate(180deg)' : undefined, transition: 'transform .2s', flex: 'none' }} />
+      </button>
+      {open && (
+        <>
+          <ul className="plain-list xs muted" aria-label="Em quantas datas, por tipo">
+            {kindDates(list).map(({ kind, dates: n }) => (
+              <li key={kind}>
+                {THOUGHT_LABELS[kind]}: {n} {n === 1 ? 'data' : 'datas'}
+              </li>
+            ))}
+          </ul>
+          <div className="list">
+            {[...list].reverse().map((x) => (
+              <ThoughtListRow key={x.id} x={x} withDate />
+            ))}
+          </div>
+        </>
+      )}
+      {missing.length > 0 ? (
+        <div className="row wrap" style={{ gap: 8 }}>
+          <span className="xs muted grow">
+            {missing.length === dates ? 'Ainda não está na pauta.' : `${missing.length} ${missing.length === 1 ? 'data ainda não está' : 'datas ainda não estão'} na pauta.`}
+          </span>
+          <button className="btn sm" onClick={addMissing}>
+            <Plus size={14} /> Pôr na pauta
+          </button>
+        </div>
+      ) : (
+        visibleHere && <span className="xs muted">Está na pauta desta consulta.</span>
+      )}
+    </div>
   );
 }
 

@@ -16,6 +16,7 @@ import { toast } from '../../app/toast';
 import { removeWithUndo } from '../../app/undo';
 import { periodPreset } from '../../domain/analytics';
 import { thoughtDaySet } from '../../domain/thoughts';
+import { SessionThoughts } from './Thoughts';
 import { agendaFor, apptTitle, lastDone, lastGender, past, REMINDER_OPTIONS, whoWithArticle, reminderTime, REQUEST_LABELS, sinceSummary, upcoming } from '../../domain/care';
 import { REQUESTS, type AgendaItem, type Appointment } from '../../domain/schema';
 import { buildSeries } from '../../domain/series';
@@ -425,11 +426,6 @@ function AppointmentDetail({ a }: { a: Appointment }) {
               {sum.medChanges ? ` · ${sum.medChanges} mudança(s) de medicação` : ''}
               {sum.events ? ` · ${sum.events} acontecimento(s)` : ''}.
               </div>
-              {sum.thoughtDates > 0 && (
-                <button className="link-btn small" style={{ textAlign: 'left' }} onClick={() => navigate('/guia/pensamentos')}>
-                  Pensamentos de morte ou autolesão registrados em {sum.thoughtDates} data(s) do período — vale levar à consulta.
-                </button>
-              )}
               <button
                 className="btn ghost sm"
                 style={{ alignSelf: 'flex-start', paddingLeft: 0 }}
@@ -441,6 +437,7 @@ function AppointmentDetail({ a }: { a: Appointment }) {
                 Ver este período na Trajetória
               </button>
             </div>
+            <SessionThoughts a={a} from={from} to={to} />
             <Field label="Como estive desde a última consulta" optional help="Em poucas linhas, nas suas palavras. Os números acima ajudam a lembrar.">
               <AutoText value={a.sinceLast} onChange={(sinceLast) => patch({ sinceLast })} placeholder="Ex.: semana boa até quinta; depois voltou a insônia…" minRows={3} />
             </Field>
@@ -642,6 +639,8 @@ function DuringSession({ a, prev, pauta, from, to, onFinish }: { a: Appointment;
           </div>
         </div>
       </Section>
+
+      <SessionThoughts a={a} from={from} to={to} />
 
       {(a.sinceLast.trim() || a.questions.trim()) && (
         <Section title="O que você preparou">

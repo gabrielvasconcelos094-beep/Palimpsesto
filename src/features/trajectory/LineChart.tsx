@@ -19,6 +19,7 @@ import { fmtDate } from '../../ui/components';
 import { EnergyBars, TagList, ValenceMark } from '../../ui/pickers';
 import { MoodSymbol } from '../../ui/symbols';
 import { timeLabel } from '../journal/Journal';
+import { MoodSheet } from '../journal/MoodSheet';
 
 const W = 360;
 const ML = 28;
@@ -56,6 +57,8 @@ export function LineChart(props: LineChartProps) {
   const gid = 'lc' + uid.replace(/[^a-zA-Z0-9_-]/g, '');
   const svgRef = useRef<SVGSVGElement>(null);
   const [sel, setSel] = useState<number | null>(null);
+  // Abrir um registro a partir do gráfico: leitura no lugar, sem sair da tela (1.17).
+  const [openId, setOpenId] = useState<string | null>(null);
   const H = props.height ?? 244;
   const plotW = W - ML - MR;
   const plotH = H - MT - MB;
@@ -347,7 +350,7 @@ export function LineChart(props: LineChartProps) {
                   .filter((m) => selected.ids.includes(m.id))
                   .sort((x, y) => x.at.localeCompare(y.at))
                   .map((m) => (
-                    <button key={m.id} className="list-row" style={{ minHeight: 44, padding: '6px 10px' }} onClick={() => navigate(`/diario?registro=${m.id}`)}>
+                    <button key={m.id} className="list-row" style={{ minHeight: 44, padding: '6px 10px' }} onClick={() => setOpenId(m.id)}>
                       <ValenceMark v={m.valence} size={22} />
                       <div className="grow">
                         <div className="small">{valenceLabel(m.valence, prefs.valenceLabels)}</div>
@@ -368,7 +371,7 @@ export function LineChart(props: LineChartProps) {
             <button
               className="btn ghost sm"
               style={{ alignSelf: 'flex-start', paddingLeft: 0 }}
-              onClick={() => navigate(props.mode === 'record' && selected.records === 1 ? `/diario?registro=${selected.ids[0]}` : `/diario?de=${selected.day}&ate=${selected.day}`)}
+              onClick={() => (props.mode === 'record' && selected.records === 1 ? setOpenId(selected.ids[0]) : navigate(`/diario?de=${selected.day}&ate=${selected.day}`))}
             >
               {props.mode === 'record' && selected.records === 1 ? 'Abrir este registro' : 'Ver os registros desta data'}
             </button>
@@ -379,6 +382,7 @@ export function LineChart(props: LineChartProps) {
           </p>
         )}
       </div>
+      <MoodSheet open={!!openId} entryId={openId} onClose={() => setOpenId(null)} />
     </div>
   );
 }

@@ -70,7 +70,9 @@ await page.mouse.click(box.x + box.width * 0.55, box.y + box.height * 0.5);
 await page.getByRole('button', { name: /Abrir este registro/ }).waitFor();
 assert.match(await page.locator('[aria-live=polite]').first().innerText(), /(Muito )?(agradável|desagradável)|Intermediário/i);
 await page.getByRole('button', { name: /Abrir este registro/ }).click();
-await page.getByRole('dialog', { name: /Editar registro/ }).waitFor();
+// 1.17: abre a leitura no lugar (sem sair do gráfico), não a edição.
+await page.getByRole('dialog', { name: 'Registro de humor' }).waitFor();
+assert.match(await page.evaluate(() => location.hash), /trajetoria/);
 await page.getByRole('button', { name: 'Fechar' }).click();
 
 step('teclado: setas percorrem os pontos');

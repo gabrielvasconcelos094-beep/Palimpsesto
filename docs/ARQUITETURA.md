@@ -946,3 +946,35 @@ no histórico ou no gráfico. Agora o registro aparece onde a pessoa já olha:
 "muito desagradável" (vazio, anestesia, uma calma súbita — esta, um sinal clínico relevante), e um
 valor inferido misturaria nos gráficos o que a pessoa sentiu com o que o app deduziu. O app pergunta;
 a pessoa escolhe.
+
+## 23. Versão 1.17 — Círculo das Relações, pensamentos na consulta e "ver antes de editar"
+
+**Círculo das Relações** (Mapa → Relações; `src/domain/relations.ts`, `src/features/map/Relations.tsx`):
+
+- Esquema 6: coleção `people` e `moodEntries[].personIds`. O estado de uma relação é um **momento
+  datado** (`history`), nunca sobrescrito — `withState` substitui só um momento da mesma data.
+- Desenho em SVG: "eu" no centro, três anéis e "fora do círculo" (tracejado). Cada pessoa tem um
+  **ângulo fixo** (ordenado por tipo de relação e nome), então mudar de proximidade é sempre um
+  movimento radial — comparar com 3/6/12 meses mostra a posição anterior vazada e uma linha.
+- Cor = tom (`tone`): faz bem (verde-azulado), mal-estar (vermelho), as duas coisas (metade de cada,
+  com halo tracejado), pouco de cada (neutro). A aura cresce com a intensidade (o maior dos dois).
+  Cores fixas em `--rel-good/--rel-hard/--rel-faint`, com variantes no modo escuro.
+- Leituras (`readCircle`, `changesBetween`): perto com mal-estar, as duas coisas, mais longe que fez
+  bem, aproximações e afastamentos — descritivas, cada pessoa em um só grupo.
+- Humor: `PersonPicker` no registro de humor (cria pessoa sem lugar no círculo); `moodByPerson` dá a
+  distribuição dos humores com cada pessoa, mostrada só com 3+ registros.
+- Página da pessoa: visualização primeiro; "Atualizar como está esta relação" acrescenta um momento;
+  gráfico do histórico; textos livres; registros de humor marcados (abrem no lugar).
+- Privacidade: nomes ficam fora da busca, dos widgets e do PDF.
+
+**Pensamentos na consulta.** A consulta lê os registros (`hardThoughts`) do período diretamente
+(`SessionThoughts`, em Antes e Durante, fechado por padrão), em vez de depender só do item copiado
+na pauta. Datas que não estão em nenhum item da pauta (registros anteriores à 1.16, pauta desligada,
+data mudada) ganham "Pôr na pauta". Editar a data ou excluir um registro reconcilia o assunto aberto
+(`thoughtAgendaReconcile`); texto reescrito pela pessoa é preservado.
+
+**Ver antes de editar.** Humor (folha "Registro de humor", também a partir do gráfico, que agora abre
+no lugar), pensamentos, experiências, acontecimentos e descobertas abrem em visualização (`.view-fields`),
+com "Editar" explícito; "Cancelar" descarta; olhar e fechar não grava nada. Registros novos começam
+em edição. Cartas e Situações já seguiam esse padrão.
+

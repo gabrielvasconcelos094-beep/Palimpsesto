@@ -186,6 +186,30 @@ e sem as faixas de risco. A duração opcional segue as faixas de duração da C
 "o que ajudou" pode ir para o plano de segurança (Stanley & Brown, §3). A privacidade é reforçada:
 fora das áreas gerais do app, e no PDF só por escolha.
 
+## 12. Círculo das Relações (1.17)
+
+**Círculos concêntricos.** O desenho segue o modelo do comboio social (Kahn & Antonucci, 1980;
+Antonucci, Ajrouch & Birditt, 2014): a pessoa no centro e três círculos — muito perto, perto, mais
+longe — definidos pela proximidade *sentida*, não pelo tipo de vínculo. O método é usado em pesquisa
+justamente porque a própria pessoa coloca cada um onde sente que está. O app acrescenta "fora do
+círculo", para que quem se afastou continue visível e com história.
+
+**Duas perguntas, não uma nota.** Apoio e mal-estar numa relação não são polos de uma mesma escala:
+Uchino e colegas mediram os dois separadamente e mostraram que relações **ambivalentes** (que fazem
+bem e causam mal-estar) são comuns, inclusive entre as mais próximas, e se associam a mais reatividade
+ao estresse do que relações só aversivas (Uchino et al., 2001; 2004; Holt-Lunstad et al., 2007). Por
+isso o app pergunta "o quanto faz bem" e "o quanto causa mal-estar" (0–3, sem média) e mostra o
+estado "as duas coisas" com uma marca própria — uma nota única esconderia exatamente essas relações.
+
+**Mudanças sem apagar.** Relações mudam; os estudos do comboio mostram que a rede se reorganiza ao
+longo da vida e em transições. Cada atualização é um momento datado: a anterior fica no histórico, o
+desenho pode ser comparado com 3, 6 ou 12 meses atrás, e a página da pessoa mostra a trajetória.
+
+**Sem julgar pessoas.** As perguntas são sobre como *você* se sente na relação agora. As leituras do
+círculo são descritivas ("perto, e com mal-estar", "mais longe, mas fazem bem") e terminam em perguntas
+para pensar, nunca em recomendações de afastar alguém. A ligação com o humor é co-ocorrência: aparece
+só com 3 registros ou mais e diz "o que aconteceu junto, não a causa".
+
 ## O que foi avaliado e não entrou
 
 - **WHO-5 (bem-estar):** útil e curto, mas a licença atual (OMS, CC BY-NC-SA 3.0 IGO, desde
@@ -258,4 +282,8 @@ Pensamentos de morte e autolesão (1.14):
 - Kleiman EM et al. Examination of real-time fluctuations in suicidal ideation and its risk factors: results from two ecological momentary assessment studies. *J Abnorm Psychol* 2017;126(6):726–738. https://doi.org/10.1037/abn0000273
 - Coppersmith DDL et al. Effect of frequent assessment of suicidal thinking on its incidence and severity: high-resolution real-time monitoring study. *Br J Psychiatry* 2022;220(1). https://dx.doi.org/10.1192/bjp.2021.97
 - Posner K et al. The Columbia–Suicide Severity Rating Scale: initial validity and internal consistency findings. *Am J Psychiatry* 2011;168:1266–1277. https://cssrs.columbia.edu/
-
+- Kahn RL, Antonucci TC. Convoys over the life course: attachment, roles, and social support. In: Baltes PB, Brim O (eds). *Life-span development and behavior*, vol. 3. Academic Press, 1980.
+- Antonucci TC, Ajrouch KJ, Birditt KS. The Convoy Model: explaining social relations from a multidisciplinary perspective. *Gerontologist* 2014;54(1):82–92.
+- Uchino BN et al. Heterogeneity in the social networks of young and older adults: prediction of mental health and cardiovascular reactivity during acute stress. *J Behav Med* 2001;24(4):361–382.
+- Uchino BN et al. Heterogeneity in social networks: a comparison of different models linking relationships to psychological outcomes. *J Soc Clin Psychol* 2004;23(2):123–139.
+- Holt-Lunstad J, Uchino BN, Smith TW, Hicks A. On the importance of relationship quality: the impact of ambivalence in friendships on cardiovascular functioning. *Ann Behav Med* 2007;33(3):278–290.

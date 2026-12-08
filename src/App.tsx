@@ -21,6 +21,7 @@ import { Journal } from './features/journal/Journal';
 import { ExperienceEditor } from './features/journal/ExperienceEditor';
 import { EventPage } from './features/journal/EventEditor';
 import { MapHome, QuestionPage, SectionPage } from './features/map/MapPages';
+import { PersonPage } from './features/map/Relations';
 import { DiscoveryPage } from './features/map/Discoveries';
 import { GuideHome } from './features/guide/GuideHome';
 import { ItemPage } from './features/guide/Repertoire';
@@ -73,6 +74,7 @@ function Screen() {
       if (b === 'ficha') return <SectionPage />;
       if (b === 'pergunta') return <QuestionPage />;
       if (b === 'descoberta') return <DiscoveryPage />;
+      if (b === 'pessoa') return <PersonPage />;
       return <MapHome />;
     case 'guia':
       if (b === 'item') return <ItemPage />;

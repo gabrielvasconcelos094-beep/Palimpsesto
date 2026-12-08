@@ -12,6 +12,7 @@ const entry = (i: number, valence: number, tags: string[], extra: Partial<MoodEn
   at: localIso(new Date(2026, 0, 1 + i, 12)),
   timePrecision: 'exact',
   itemIds: [],
+  personIds: [],
   valence,
   energy: 3,
   emotionIds: [],

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Feather, Flag, Trash2, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Feather, Flag, Pencil, Trash2, X } from 'lucide-react';
 import { ValenceMark } from '../../ui/pickers';
 import { valenceLabel } from '../../domain/scales';
 import { goBack, navigate, useRoute } from '../../app/router';
@@ -135,6 +135,10 @@ function DiscoveryEditor() {
   const [changeOpen, setChangeOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const [eventOpen, setEventOpen] = useState(false);
+  // Abrir uma descoberta é reler; editar pede "Editar" (1.17). "Minha percepção mudou…" segue
+  // disponível na leitura: é uma ação explícita que guarda uma camada.
+  const [editing, setEditing] = useState(!existing);
+  const startedNew = useRef(!existing);
   const { ask, node } = useConfirm();
 
   const auto = useAutosave('discoveries', draft, {
@@ -163,6 +167,141 @@ function DiscoveryEditor() {
   const sections = [...data.sections].filter((s) => !s.hidden).sort((a, b) => a.order - b.order);
   const linked = draft.experienceIds.map((eid) => data.experiences.find((x) => x.id === eid)).filter(Boolean);
 
+  const changeSheet = (
+        <ChangeSheet
+          open={changeOpen}
+          onClose={() => setChangeOpen(false)}
+          current={draft}
+          onApply={(patch, note) => {
+            if (!saved) return;
+            const rev = { at: new Date().toISOString(), title: saved.title, description: saved.description, confidence: saved.confidence, status: saved.status, note };
+            const next = { ...draft, ...patch };
+            store.upsert('discoveries', { ...saved, ...next, revisions: [...saved.revisions, rev] });
+            // Atualiza o rascunho sem disparar nova camada automática.
+            setDraft({ ...next, revisions: [...saved.revisions, rev] });
+            toast('Mudança registrada.');
+          }}
+        />
+  );
+  const del = async () => {
+    if (!saved) return;
+    if (await ask({ title: 'Excluir esta descoberta?', body: 'Ela e todas as suas camadas serão excluídas.', confirm: 'Excluir', danger: true })) {
+      auto.cancel();
+      removeWithUndo('discoveries', saved.id, 'Descoberta excluída.');
+      goBack('/mapa?t=descobertas');
+    }
+  };
+
+  if (saved && existing && !editing) {
+    const section = saved.sectionId ? data.sections.find((x) => x.id === saved.sectionId) : undefined;
+    const moods = saved.moodEntryIds.map((mid) => data.moodEntries.find((m) => m.id === mid)).filter(Boolean);
+    const events = saved.eventIds.map((eid) => data.events.find((e) => e.id === eid)).filter(Boolean);
+    return (
+      <Page
+        back="/mapa?t=descobertas"
+        noNav
+        kicker={`Registrada em ${fmtDate(saved.createdAt, { withYear: true })}`}
+        actions={
+          <>
+            <button className="btn ghost sm" onClick={() => setEditing(true)}>
+              <Pencil size={15} /> Editar
+            </button>
+            <button className="icon-btn" aria-label="Excluir descoberta" style={{ color: 'var(--danger)' }} onClick={del}>
+              <Trash2 size={20} />
+            </button>
+          </>
+        }
+      >
+        <div className="stack lg" style={{ marginTop: 8 }}>
+          <p className="quote" style={{ margin: 0, fontSize: 'var(--fs-xl)' }}>
+            Descobri que {saved.title}
+          </p>
+          <div className="row wrap" style={{ gap: 8 }}>
+            <ConfidenceBadge c={saved.confidence} />
+            {saved.status === 'superseded' && <span className="xs faint">superada</span>}
+          </div>
+          <dl className="view-fields">
+            {saved.description.trim() && (
+              <div>
+                <dt>Descrição</dt>
+                <dd style={{ whiteSpace: 'pre-wrap' }}>{saved.description}</dd>
+              </div>
+            )}
+            <div>
+              <dt>Data</dt>
+              <dd>
+                {fmtDate(saved.at.slice(0, 10), { withYear: true })}
+                {section ? ` · ficha ${section.title}` : ''}
+              </dd>
+            </div>
+            {saved.tags.length > 0 && (
+              <div>
+                <dt>Marcadores</dt>
+                <dd>
+                  <TagList tags={saved.tags} />
+                </dd>
+              </div>
+            )}
+          </dl>
+          {linked.length + moods.length + events.length > 0 && (
+            <Section kicker="O que sustenta esta descoberta">
+              <div className="list">
+                {linked.map((x) => (
+                  <button key={x!.id} className="list-row" onClick={() => navigate(`/diario/experiencia/${x!.id}`)}>
+                    <Feather size={16} className="faint" />
+                    <div className="grow">
+                      <div className="title">{x!.title || 'Experiência'}</div>
+                      <div className="meta">{fmtDate(x!.at)}</div>
+                    </div>
+                  </button>
+                ))}
+                {moods.map((m) => (
+                  <button key={m!.id} className="list-row" onClick={() => navigate(`/diario?registro=${m!.id}`)}>
+                    <ValenceMark v={m!.valence} size={18} />
+                    <div className="grow">
+                      <div className="title">{valenceLabel(m!.valence, data.preferences.valenceLabels)}</div>
+                      <div className="meta">Registro de humor · {fmtDate(m!.at.slice(0, 10))}</div>
+                    </div>
+                  </button>
+                ))}
+                {events.map((e) => (
+                  <button key={e!.id} className="list-row" onClick={() => navigate(`/diario/acontecimento/${e!.id}`)}>
+                    <Flag size={16} className="faint" />
+                    <div className="grow">
+                      <div className="title">{e!.title}</div>
+                      <div className="meta">Acontecimento · {fmtDate(e!.date)}</div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </Section>
+          )}
+          <button className="btn secondary" onClick={() => setChangeOpen(true)}>
+            Minha percepção mudou…
+          </button>
+          {revisions.length > 0 && (
+            <Section kicker="Como esta percepção mudou">
+              <div className="layers">
+                {[...revisions].reverse().map((r, i) => (
+                  <div key={i} className="layer">
+                    <div className="when">
+                      {fmtDate(r.at, { withYear: true })} · {CONFIDENCE_LABELS[r.confidence].label}
+                      {r.status === 'superseded' ? ' · superada' : ''}
+                    </div>
+                    <div className="layer-text">{r.title}</div>
+                    {r.note && <div className="small muted" style={{ marginTop: 4 }}>Por quê: {r.note}</div>}
+                  </div>
+                ))}
+              </div>
+            </Section>
+          )}
+        </div>
+        {changeSheet}
+        {node}
+      </Page>
+    );
+  }
+
   return (
     <Page
       back="/mapa?t=descobertas"
@@ -170,18 +309,7 @@ function DiscoveryEditor() {
       kicker={saved ? `Registrada em ${fmtDate(saved.createdAt, { withYear: true })}` : 'Nova descoberta'}
       actions={
         saved && (
-          <button
-            className="icon-btn"
-            aria-label="Excluir descoberta"
-            style={{ color: 'var(--danger)' }}
-            onClick={async () => {
-              if (await ask({ title: 'Excluir esta descoberta?', body: 'Ela e todas as suas camadas serão excluídas.', confirm: 'Excluir', danger: true })) {
-                auto.cancel();
-                removeWithUndo('discoveries', saved.id, 'Descoberta excluída.');
-                goBack('/mapa?t=descobertas');
-              }
-            }}
-          >
+          <button className="icon-btn" aria-label="Excluir descoberta" style={{ color: 'var(--danger)' }} onClick={del}>
             <Trash2 size={20} />
           </button>
         )
@@ -337,27 +465,15 @@ function DiscoveryEditor() {
           onClick={() => {
             auto.saveNow();
             toast('Descoberta guardada.');
-            goBack('/mapa?t=descobertas');
+            if (startedNew.current) goBack('/mapa?t=descobertas');
+            else setEditing(false);
           }}
         >
           Concluir
         </button>
       </div>
 
-      <ChangeSheet
-        open={changeOpen}
-        onClose={() => setChangeOpen(false)}
-        current={draft}
-        onApply={(patch, note) => {
-          if (!saved) return;
-          const rev = { at: new Date().toISOString(), title: saved.title, description: saved.description, confidence: saved.confidence, status: saved.status, note };
-          const next = { ...draft, ...patch };
-          store.upsert('discoveries', { ...saved, ...next, revisions: [...saved.revisions, rev] });
-          // Atualiza o rascunho sem disparar nova camada automática.
-          setDraft({ ...next, revisions: [...saved.revisions, rev] });
-          toast('Mudança registrada.');
-        }}
-      />
+      {changeSheet}
       <Sheet open={eventOpen} onClose={() => setEventOpen(false)} title="Vincular acontecimento">
         <div className="list">
           {[...data.events]

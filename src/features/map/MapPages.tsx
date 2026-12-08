@@ -5,6 +5,7 @@ import { store, useData } from '../../app/store';
 import { removeWithUndo } from '../../app/undo';
 import { toast } from '../../app/toast';
 import type { MapNote, Question } from '../../domain/schema';
+import { RelationsHome } from './Relations';
 import { AutoText, Empty, Field, fmtDate, Layers, Page, Section, Segmented, Sheet, Toggle, useConfirm } from '../../ui/components';
 import { TagInput, TagList } from '../../ui/pickers';
 import { useAutosave, withLayer } from '../../ui/useAutosave';
@@ -16,7 +17,7 @@ import { DiscoveryList } from './Discoveries';
 export function MapHome() {
   const data = useData();
   const route = useRoute();
-  const tab = (route.query.get('t') as 'fichas' | 'descobertas') || 'fichas';
+  const tab = (route.query.get('t') as 'fichas' | 'descobertas' | 'relacoes') || 'fichas';
   const [newOpen, setNewOpen] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
 
@@ -44,8 +45,8 @@ export function MapHome() {
       actions={
         <button
           className="icon-btn filled"
-          aria-label={tab === 'fichas' ? 'Nova ficha' : 'Nova descoberta'}
-          onClick={() => (tab === 'fichas' ? setNewOpen(true) : navigate('/mapa/descoberta/nova'))}
+          aria-label={tab === 'fichas' ? 'Nova ficha' : tab === 'relacoes' ? 'Adicionar pessoa' : 'Nova descoberta'}
+          onClick={() => (tab === 'fichas' ? setNewOpen(true) : tab === 'relacoes' ? navigate('/mapa/pessoa/nova') : navigate('/mapa/descoberta/nova'))}
         >
           <Plus size={22} />
         </button>
@@ -58,9 +59,12 @@ export function MapHome() {
         options={[
           { value: 'fichas', label: 'Fichas' },
           { value: 'descobertas', label: 'Descobertas' },
+          { value: 'relacoes', label: 'Relações' },
         ]}
       />
-      {tab === 'descobertas' ? (
+      {tab === 'relacoes' ? (
+        <RelationsHome />
+      ) : tab === 'descobertas' ? (
         <DiscoveryList />
       ) : (
         <>

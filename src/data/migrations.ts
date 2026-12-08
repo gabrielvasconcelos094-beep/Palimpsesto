@@ -101,6 +101,17 @@ export const MIGRATIONS: Record<number, Migration> = {
    * Nova coleção `hardThoughts` (pensamentos de morte e autolesão), vazia. Nada muda nos dados.
    */
   4: (d) => ({ ...d, schemaVersion: 5, hardThoughts: d.hardThoughts ?? [] }),
+  /**
+   * 5 → 6
+   * Círculo das Relações: nova coleção `people` (vazia) e, nos registros de humor,
+   * `personIds` (vazio). Nada existente muda.
+   */
+  5: (d) => ({
+    ...d,
+    schemaVersion: 6,
+    people: d.people ?? [],
+    moodEntries: (d.moodEntries ?? []).map((m: any) => ({ ...m, personIds: m.personIds ?? [] })),
+  }),
 };
 
 export class NewerSchemaError extends Error {

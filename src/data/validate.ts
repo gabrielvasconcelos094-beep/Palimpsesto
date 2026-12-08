@@ -90,7 +90,14 @@ export function repairIntegrity(input: AppData): { data: AppData; report: Integr
     return v;
   };
 
-  data.moodEntries = data.moodEntries.map((m: any) => ({ ...m, emotionIds: keep(emo)(m.emotionIds), itemIds: keep(items)(m.itemIds ?? []) }));
+  const people = has('people');
+  data.moodEntries = data.moodEntries.map((m: any) => ({ ...m, emotionIds: keep(emo)(m.emotionIds), itemIds: keep(items)(m.itemIds ?? []), personIds: keep(people)(m.personIds ?? []) }));
+  // Círculo: no máximo um momento por data em cada pessoa (fica o último da lista).
+  data.people = data.people.map((p: any) => {
+    const byDate = new Map<string, any>();
+    for (const h of p.history ?? []) byDate.set(h.date, h);
+    return { ...p, history: [...byDate.values()].sort((a: any, b: any) => a.date.localeCompare(b.date)) };
+  });
   data.experiences = data.experiences.map((x: any) => ({
     ...x,
     emotionIds: keep(emo)(x.emotionIds),
@@ -185,4 +192,5 @@ export const COLLECTION_LABELS: Record<CollectionName, string> = {
   appointments: 'Consultas',
   medications: 'Medicamentos',
   hardThoughts: 'Pensamentos de morte e autolesão',
+  people: 'Pessoas do Círculo das Relações',
 };

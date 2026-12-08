@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link2, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Link2, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { goBack, navigate, useRoute } from '../../app/router';
 import { store, useData } from '../../app/store';
 import { removeWithUndo } from '../../app/undo';
@@ -9,7 +9,8 @@ import { AutoText, Field, Page, Section, Sheet, useConfirm } from '../../ui/comp
 import { describeWhen, nowWhen, WhenPicker } from '../../ui/WhenPicker';
 import { composeAt } from '../../domain/util';
 import { RecordMeta } from './MoodSheet';
-import { EmotionPicker, TagInput, ValencePicker } from '../../ui/pickers';
+import { EmotionPicker, TagInput, TagList, ValenceMark, ValencePicker } from '../../ui/pickers';
+import { valenceLabel } from '../../domain/scales';
 import { useAutosave } from '../../ui/useAutosave';
 import { PercentSlider } from '../../ui/PercentSlider';
 import { DISTORTION_LABELS } from '../../domain/scales';
@@ -59,6 +60,9 @@ export function ExperienceEditor() {
         },
   );
   const [linkOpen, setLinkOpen] = useState(false);
+  // Abrir uma experiência é reler; editar pede "Editar" (1.17). Uma nova já começa editando.
+  const [editing, setEditing] = useState(isNew);
+  const startedNew = useRef(isNew);
   const { ask, node } = useConfirm();
   const meaningful = (d: Draft) =>
     !!(d.title.trim() || d.whatHappened.trim() || d.learned.trim() || d.whatHelped.trim() || d.whatIDid.trim() || d.thoughts.trim() || d.feelingBefore !== null || d.emotionIds.length);
@@ -107,6 +111,30 @@ export function ExperienceEditor() {
     if (auto.id.current) removeWithUndo('experiences', auto.id.current, 'Experiência excluída.');
     goBack('/diario');
   };
+
+  if (existing && !editing)
+    return (
+      <Page
+        back="/diario"
+        noNav
+        kicker={describeWhen(existing).replace(/^./, (c) => c.toUpperCase())}
+        title={existing.title || 'Experiência'}
+        ghost="vivido"
+        actions={
+          <>
+            <button className="btn ghost sm" onClick={() => setEditing(true)}>
+              <Pencil size={15} /> Editar
+            </button>
+            <button className="icon-btn" aria-label="Excluir" onClick={remove} style={{ color: 'var(--danger)' }}>
+              <Trash2 size={20} />
+            </button>
+          </>
+        }
+      >
+        <ExperienceView x={existing} />
+        {node}
+      </Page>
+    );
 
   return (
     <Page
@@ -218,7 +246,7 @@ export function ExperienceEditor() {
         </Field>
         {existing && <RecordMeta createdAt={existing.createdAt} updatedAt={existing.updatedAt} at={existing.at} />}
         <p className="xs faint">{auto.savedAt || expId ? 'Salvo automaticamente.' : 'Será salvo automaticamente assim que tiver conteúdo.'}</p>
-        <button className="btn primary block" onClick={() => goBack('/diario')}>
+        <button className="btn primary block" onClick={() => (startedNew.current ? goBack('/diario') : (auto.saveNow(), setEditing(false)))}>
           Concluir
         </button>
       </div>
@@ -351,6 +379,114 @@ function ThoughtRecord({ draft, set }: { draft: Draft; set: (p: Partial<Draft>) 
           )}
         </>
       )}
+    </div>
+  );
+}
+
+/** Releitura de uma experiência: só o que foi escrito, na ordem do formulário. */
+function ExperienceView({ x }: { x: Experience }) {
+  const data = useData();
+  const labels = data.preferences.valenceLabels;
+  const emo = new Map(data.emotions.map((e) => [e.id, e.label]));
+  const uses = data.uses.filter((u) => u.experienceId === x.id);
+  const situation = x.situationId ? data.situations.find((s) => s.id === x.situationId) : undefined;
+  const text = (label: string, v: string) =>
+    v.trim() ? (
+      <div>
+        <dt>{label}</dt>
+        <dd style={{ whiteSpace: 'pre-wrap' }}>{v}</dd>
+      </div>
+    ) : null;
+  const feeling = (label: string, v: number | null, pct: number | null) =>
+    v != null || pct != null ? (
+      <div>
+        <dt>{label}</dt>
+        <dd className="row" style={{ gap: 8 }}>
+          {v != null && <ValenceMark v={v} size={20} />}
+          {v != null ? valenceLabel(v, labels) : ''}
+          {pct != null ? `${v != null ? ' · ' : ''}intensidade ${pct}%` : ''}
+        </dd>
+      </div>
+    ) : null;
+  const examined = x.thoughts.trim() || x.evidenceFor.trim() || x.evidenceAgainst.trim() || x.alternativeThought.trim();
+  return (
+    <div className="stack lg">
+      {situation && (
+        <button className="notice calm" style={{ textAlign: 'left' }} onClick={() => navigate(`/guia/situacao/${situation.id}`)}>
+          Parte da situação <strong>{situation.title}</strong>.
+        </button>
+      )}
+      <dl className="view-fields">
+        {text('O que aconteceu', x.whatHappened)}
+        {feeling('Como estava antes', x.feelingBefore, x.intensityBefore)}
+        {x.emotionIds.length > 0 && (
+          <div>
+            <dt>Emoções</dt>
+            <dd>{x.emotionIds.map((id) => emo.get(id)).filter(Boolean).join(', ')}</dd>
+          </div>
+        )}
+      </dl>
+      {examined && (
+        <div className="card stack" style={{ borderLeft: '3px solid var(--comp1-ink)' }}>
+          <p className="kicker" style={{ margin: 0 }}>
+            Registro de pensamentos
+          </p>
+          <dl className="view-fields">
+            {text(`O que passou pela cabeça${x.beliefBefore != null ? ` (acreditei ${x.beliefBefore}%)` : ''}`, x.thoughts)}
+            {x.distortions.length > 0 && (
+              <div>
+                <dt>Armadilhas de pensamento</dt>
+                <dd>{x.distortions.map((d) => DISTORTION_LABELS[d].label).join(', ')}</dd>
+              </div>
+            )}
+            {text('O que apoia', x.evidenceFor)}
+            {text('O que não combina', x.evidenceAgainst)}
+            {text('Pensamento mais equilibrado', x.alternativeThought)}
+            {x.beliefAfter != null && (
+              <div>
+                <dt>Depois, quanto acreditei no pensamento original</dt>
+                <dd>{x.beliefAfter}%</dd>
+              </div>
+            )}
+          </dl>
+        </div>
+      )}
+      <dl className="view-fields">
+        {text('O que fiz', x.whatIDid)}
+        {text('O que ajudou', x.whatHelped)}
+        {text('O que piorou', x.whatWorsened)}
+        {uses.length > 0 && (
+          <div>
+            <dt>Do repertório</dt>
+            <dd>
+              <ul className="plain-list">
+                {uses.map((u) => (
+                  <li key={u.id}>
+                    {data.repertoire.find((i) => i.id === u.itemId)?.name} — {OUTCOME_LABELS[u.outcome].toLowerCase()}
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          </div>
+        )}
+        {feeling('Como fiquei depois', x.feelingAfter, x.intensityAfter)}
+        {text('Em palavras', x.howIFeltAfter)}
+        {text('O que aprendi', x.learned)}
+        {x.tags.length > 0 && (
+          <div>
+            <dt>Marcadores</dt>
+            <dd>
+              <TagList tags={x.tags} />
+            </dd>
+          </div>
+        )}
+      </dl>
+      {x.learned.trim().length > 3 && (
+        <button className="btn secondary" style={{ alignSelf: 'flex-start' }} onClick={() => navigate(`/mapa/descoberta/nova?de=${x.id}`)}>
+          <Sparkles size={16} /> Transformar o aprendizado em descoberta
+        </button>
+      )}
+      <RecordMeta createdAt={x.createdAt} updatedAt={x.updatedAt} at={x.at} />
     </div>
   );
 }

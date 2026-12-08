@@ -91,3 +91,41 @@ export const thoughtsOn = (list: HardThought[], date: string) => list.filter((x)
 
 /** Datas com algum registro, num intervalo (inclusive). */
 export const thoughtDaySet = (list: HardThought[], from = '', to = '9999') => new Set(list.map((x) => x.at.slice(0, 10)).filter((d) => d >= from && d <= to));
+
+/** Registros num intervalo de datas (inclusive), em ordem de horário. */
+export const thoughtsBetween = (list: HardThought[], from: string, to: string) =>
+  list.filter((x) => x.at.slice(0, 10) >= from && x.at.slice(0, 10) <= to).sort((a, b) => a.at.localeCompare(b.at));
+
+/**
+ * Datas do período com registro que não estão em nenhum assunto da pauta criado para
+ * esses registros (aberto ou já conversado). A pauta guarda só datas; a fonte de verdade
+ * continua sendo o registro — isto mostra o que ficou de fora (registros anteriores à 1.16,
+ * feitos com a opção desligada, ou que voltaram com "Desfazer").
+ */
+export function thoughtDatesMissingFromAgenda(agenda: AgendaItem[], list: HardThought[], from: string, to: string): string[] {
+  const covered = new Set(agenda.filter((a) => a.source === 'thoughts').flatMap((a) => a.dates));
+  return [...thoughtDaySet(list, from, to)].filter((d) => !covered.has(d)).sort();
+}
+
+/**
+ * O assunto aberto depois que registros mudaram de data ou foram excluídos: tira as datas
+ * que já não têm registro e, se a data de um registro mudou, leva a nova junto.
+ * Devolve null quando não há o que mudar; `remove` quando o assunto (do app) ficou vazio.
+ */
+export function thoughtAgendaReconcile(agenda: AgendaItem[], list: HardThought[], moved?: { from: string; to: string }): { id: string; text: string; dates: string[]; remove: boolean } | null {
+  const open = agenda.find((a) => a.source === 'thoughts' && !a.doneAt);
+  if (!open) return null;
+  const has = new Set(list.map((x) => x.at.slice(0, 10)));
+  let dates = open.dates.filter((d) => has.has(d));
+  if (moved && open.dates.includes(moved.from) && has.has(moved.to)) dates = [...new Set([...dates, moved.to])].sort();
+  if (dates.length === open.dates.length && dates.every((d, i) => d === open.dates[i])) return null;
+  const auto = open.text.startsWith(THOUGHT_AGENDA_TEXT);
+  return { id: open.id, text: auto && dates.length ? thoughtAgendaText(dates.length) : open.text, dates, remove: auto && !dates.length };
+}
+
+/** Quantas datas de cada tipo, no período — descritivo, na ordem fixa dos tipos. */
+export function kindDates(list: HardThought[]): Array<{ kind: ThoughtKind; dates: number }> {
+  const by = new Map<ThoughtKind, Set<string>>();
+  for (const x of list) for (const k of x.kinds) by.set(k, (by.get(k) ?? new Set()).add(x.at.slice(0, 10)));
+  return (Object.keys(THOUGHT_LABELS) as ThoughtKind[]).filter((k) => by.has(k)).map((k) => ({ kind: k, dates: by.get(k)!.size }));
+}

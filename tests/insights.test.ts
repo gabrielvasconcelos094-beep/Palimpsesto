@@ -28,6 +28,7 @@ const E = (day: string, valence: number, extra: Partial<MoodEntry> = {}): MoodEn
   indicators: {},
   tags: [],
   itemIds: [],
+  personIds: [],
   note: '',
   ...extra,
 });

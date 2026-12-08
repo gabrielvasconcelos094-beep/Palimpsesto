@@ -28,6 +28,19 @@
 :root[data-dark='true'] {
   color-scheme: dark;
 }
+/* Círculo das Relações (1.17): tons fixos, iguais em todos os temas — significado, não decoração.
+   Verde-azulado = faz bem; vermelho = mal-estar. Distintos também para daltonismo verde-vermelho
+   (o verde-azulado puxa para o azul) e reforçados pela forma (metade-metade nas duas coisas). */
+:root {
+  --rel-good: #1f8f8a;
+  --rel-hard: #d2434f;
+  --rel-faint: #9a9189;
+}
+:root[data-dark='true'] {
+  --rel-good: #4cc2b6;
+  --rel-hard: #f0707a;
+  --rel-faint: #8a827a;
+}
 :root[data-reduce-motion='true'] {
   --dur: 0ms;
 }
@@ -1664,4 +1677,50 @@ button.arc-mark:active {
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--card-bg, var(--surface));
+}
+
+/* Visualização de um registro (1.17): rótulo pequeno acima, valor legível abaixo. */
+.view-fields {
+  margin: 0;
+  display: grid;
+  gap: 16px;
+}
+.view-fields > div {
+  display: grid;
+  gap: 4px;
+}
+.view-fields dt {
+  font-size: var(--fs-xs);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  font-weight: 600;
+}
+.view-fields dd {
+  margin: 0;
+  line-height: 1.5;
+}
+.plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+/* Círculo das Relações */
+.relations-card {
+  padding: 14px 10px 12px;
+  background:
+    radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--surface) 70%, var(--bg)) 0%, var(--surface) 70%);
+}
+.relations-card svg g[role='button']:focus-visible {
+  outline: none;
+}
+.relations-card svg g[role='button']:focus-visible circle:first-child {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.chart-legend .ring-key {
+  flex-basis: 100%;
 }

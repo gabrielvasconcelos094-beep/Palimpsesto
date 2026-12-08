@@ -23,7 +23,7 @@
  */
 import { z } from 'zod';
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 /**
  * Remove a assinatura de índice que `looseObject` acrescenta ao tipo, mantendo
@@ -78,6 +78,8 @@ export const MoodEntrySchema = z.looseObject({
   tags,
   /** Atividades (itens do repertório) feitas ou vividas nesse momento. */
   itemIds: z.array(id).max(60).default([]),
+  /** Pessoas do Círculo das Relações que tiveram a ver com este momento (1.17). */
+  personIds: z.array(id).max(30).default([]),
   note: text().default(''),
 });
 export type MoodEntry = Known<z.infer<typeof MoodEntrySchema>>;
@@ -519,6 +521,57 @@ export const HardThoughtSchema = z.looseObject({
 });
 export type HardThought = Known<z.infer<typeof HardThoughtSchema>>;
 
+/* ------------------------------------------------------------------ */
+/* Círculo das Relações (1.17)                                         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Proximidade em três círculos concêntricos, como no modelo de comboio social
+ * (Kahn & Antonucci, 1980; técnica de mapeamento hierárquico): no de dentro, quem é tão
+ * próximo que é difícil imaginar a vida sem; no do meio, próximo e importante; no de fora,
+ * importante, mas menos próximo. "Fora do círculo": relações que já não fazem parte da vida
+ * ou que estão distantes — continuam no histórico.
+ */
+export const RELATION_RINGS = ['inner', 'middle', 'outer', 'outside'] as const;
+export type RelationRing = (typeof RELATION_RINGS)[number];
+export const PERSON_GROUPS = ['familia', 'parceria', 'amizade', 'trabalho', 'estudos', 'cuidado', 'outro'] as const;
+export type PersonGroup = (typeof PERSON_GROUPS)[number];
+/** 0 nada · 1 um pouco · 2 moderadamente · 3 muito. */
+const Level03 = z.number().int().min(0).max(3);
+
+/**
+ * Um momento da relação, datado. Bem-estar e mal-estar são perguntas SEPARADAS (como no
+ * Social Relationships Index de Uchino et al., 2001/2004): uma relação pode fazer bem e
+ * mal ao mesmo tempo, e isso não é a média das duas. É a percepção de quem registra
+ * naquela data — não uma avaliação da pessoa.
+ */
+export const RelationStateSchema = z.looseObject({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  ring: z.enum(RELATION_RINGS),
+  /** O quanto esta relação me faz bem. */
+  support: Level03,
+  /** O quanto esta relação me causa mal-estar. */
+  strain: Level03,
+  /** O que mudou, nas suas palavras. */
+  note: text(1000).default(''),
+});
+export type RelationState = Known<z.infer<typeof RelationStateSchema>>;
+
+export const PersonSchema = z.looseObject({
+  ...base,
+  name: z.string().min(1).max(80),
+  group: z.enum(PERSON_GROUPS).default('outro'),
+  /** Percepções atuais, nas suas palavras (o histórico fica nos momentos datados). */
+  feel: text(4000).default(''),
+  good: text(4000).default(''),
+  hard: text(4000).default(''),
+  valued: text(4000).default(''),
+  difficult: text(4000).default(''),
+  /** Momentos da relação, por data (no máximo um por data). Vazio = ainda sem lugar no círculo. */
+  history: z.array(RelationStateSchema).max(500).default([]),
+});
+export type Person = Known<z.infer<typeof PersonSchema>>;
+
 const lines = z.array(z.string().max(500)).max(30).default([]);
 /** Plano de segurança (modelo Stanley-Brown). Há no máximo um. */
 export const SafetyPlanSchema = z.looseObject({
@@ -625,6 +678,7 @@ export const COLLECTIONS = [
   'appointments',
   'medications',
   'hardThoughts',
+  'people',
 ] as const;
 export type CollectionName = (typeof COLLECTIONS)[number];
 
@@ -649,6 +703,7 @@ export const CollectionSchemas = {
   appointments: AppointmentSchema,
   medications: MedicationSchema,
   hardThoughts: HardThoughtSchema,
+  people: PersonSchema,
 } as const;
 
 export type EntityOf<C extends CollectionName> = Known<z.infer<(typeof CollectionSchemas)[C]>>;
@@ -675,6 +730,7 @@ export const AppDataSchema = z.looseObject({
   appointments: z.array(AppointmentSchema).default([]),
   medications: z.array(MedicationSchema).default([]),
   hardThoughts: z.array(HardThoughtSchema).default([]),
+  people: z.array(PersonSchema).default([]),
   preferences: PreferencesSchema.default(PreferencesSchema.parse({})),
 });
 export type AppData = Known<z.infer<typeof AppDataSchema>>;

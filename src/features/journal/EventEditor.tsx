@@ -1,12 +1,12 @@
-import { useState } from 'react';
-import { Briefcase, Flag, Heart, Plane, Repeat, Sparkles, Pill, Stethoscope, Swords, Trash2, Trophy, Play, Square, Circle } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Briefcase, Flag, Heart, Plane, Repeat, Sparkles, Pencil, Pill, Stethoscope, Swords, Trash2, Trophy, Play, Square, Circle } from 'lucide-react';
 import { goBack, navigate, useRoute } from '../../app/router';
 import { useData } from '../../app/store';
 import { removeWithUndo } from '../../app/undo';
 import { EVENT_CATEGORIES, type EventCategory, type LifeEvent } from '../../domain/schema';
 import { dayKey } from '../../domain/util';
 import { AutoText, Field, fmtDate, Page, useConfirm } from '../../ui/components';
-import { TagInput } from '../../ui/pickers';
+import { TagInput, TagList } from '../../ui/pickers';
 import { useAutosave } from '../../ui/useAutosave';
 import { DatePicker } from '../../ui/WhenPicker';
 import { RecordMeta } from './MoodSheet';
@@ -71,6 +71,9 @@ function EventEditor() {
     existing ? { ...existing } : { title: '', description: '', date: route.query.get('dia') ?? dayKey(new Date()), endDate: null, category: 'outro', tags: [] },
   );
   const { ask, node } = useConfirm();
+  // Abrir um acontecimento é consultar; editar pede "Editar" (1.17).
+  const [editing, setEditing] = useState(!existing);
+  const startedNew = useRef(!existing);
   const auto = useAutosave('events', draft, {
     initialId: existing?.id ?? null,
     meaningful: (d: Draft) => !!d.title.trim(),
@@ -83,6 +86,72 @@ function EventEditor() {
   const moods = data.moodEntries.filter((m) => m.at.slice(0, 10) >= from && m.at.slice(0, 10) <= to);
   const exps = data.experiences.filter((x) => x.at.slice(0, 10) >= from && x.at.slice(0, 10) <= to);
 
+  const del = async () => {
+    if (!id) return;
+    if (await ask({ title: 'Excluir este acontecimento?', body: 'Os registros do Diário desse período não são afetados.', confirm: 'Excluir', danger: true })) {
+      auto.cancel();
+      removeWithUndo('events', id, 'Acontecimento excluído.');
+      goBack('/diario');
+    }
+  };
+  const periodLine = (
+    <div className="card tight small">
+      Nesse período: {moods.length} registro(s) de humor e {exps.length} experiência(s).{' '}
+      {moods.length + exps.length > 0 && (
+        <button className="btn ghost sm" style={{ paddingLeft: 0 }} onClick={() => navigate(`/diario?de=${from}&ate=${to}`)}>
+          Ver no Diário
+        </button>
+      )}
+    </div>
+  );
+
+  if (existing && !editing)
+    return (
+      <Page
+        back="/diario"
+        noNav
+        kicker={`Linha do tempo · ${EVENT_LABELS[existing.category]}`}
+        title={existing.title || 'Acontecimento'}
+        ghost="marco"
+        actions={
+          <>
+            <button className="btn ghost sm" onClick={() => setEditing(true)}>
+              <Pencil size={15} /> Editar
+            </button>
+            <button className="icon-btn" aria-label="Excluir acontecimento" style={{ color: 'var(--danger)' }} onClick={del}>
+              <Trash2 size={20} />
+            </button>
+          </>
+        }
+      >
+        <div className="stack lg">
+          <div className="row" style={{ gap: 10 }}>
+            <EventIcon c={existing.category} size={22} />
+            <span>{eventRange(existing)}</span>
+          </div>
+          <dl className="view-fields">
+            {existing.description.trim() && (
+              <div>
+                <dt>Descrição</dt>
+                <dd style={{ whiteSpace: 'pre-wrap' }}>{existing.description}</dd>
+              </div>
+            )}
+            {existing.tags.length > 0 && (
+              <div>
+                <dt>Marcadores</dt>
+                <dd>
+                  <TagList tags={existing.tags} />
+                </dd>
+              </div>
+            )}
+          </dl>
+          {periodLine}
+          <RecordMeta createdAt={existing.createdAt} updatedAt={existing.updatedAt} at={`${existing.date}T12:00:00`} />
+        </div>
+        {node}
+      </Page>
+    );
+
   return (
     <Page
       back="/diario"
@@ -92,18 +161,7 @@ function EventEditor() {
       ghost="marco"
       actions={
         id && (
-          <button
-            className="icon-btn"
-            aria-label="Excluir acontecimento"
-            style={{ color: 'var(--danger)' }}
-            onClick={async () => {
-              if (await ask({ title: 'Excluir este acontecimento?', body: 'Os registros do Diário desse período não são afetados.', confirm: 'Excluir', danger: true })) {
-                auto.cancel();
-                removeWithUndo('events', id, 'Acontecimento excluído.');
-                goBack('/diario');
-              }
-            }}
-          >
+          <button className="icon-btn" aria-label="Excluir acontecimento" style={{ color: 'var(--danger)' }} onClick={del}>
             <Trash2 size={20} />
           </button>
         )
@@ -140,23 +198,15 @@ function EventEditor() {
         <Field label="Marcadores" optional>
           <TagInput value={draft.tags} onChange={(tags) => set({ tags })} />
         </Field>
-        {id && (
-          <div className="card tight small">
-            Nesse período: {moods.length} registro(s) de humor e {exps.length} experiência(s).{' '}
-            {moods.length + exps.length > 0 && (
-              <button className="btn ghost sm" style={{ paddingLeft: 0 }} onClick={() => navigate(`/diario?de=${from}&ate=${to}`)}>
-                Ver no Diário
-              </button>
-            )}
-          </div>
-        )}
+        {id && periodLine}
         {existing && <RecordMeta createdAt={existing.createdAt} updatedAt={existing.updatedAt} at={`${existing.date}T12:00:00`} />}
         <button
           className="btn primary block"
           disabled={!draft.title.trim()}
           onClick={() => {
             auto.saveNow();
-            goBack('/diario');
+            if (startedNew.current) goBack('/diario');
+            else setEditing(false);
           }}
         >
           Concluir
