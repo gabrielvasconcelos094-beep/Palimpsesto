@@ -98,7 +98,7 @@ export function Evolution(props: { buckets: Bucket[]; colors: string[]; labels: 
   const ticks = max <= 4 ? [max] : [Math.round(max / 2), max];
   const labelEvery = Math.ceil(n / 7);
   const unitName = { day: 'Dia', week: 'Semana de', month: 'Mês' }[props.unit];
-  const s = sel !== null ? props.buckets[sel] : null;
+  const s = sel !== null ? (props.buckets[sel] ?? null) : null;
   const idBase = useId().replace(/[^a-zA-Z0-9_-]/g, '');
 
   return (

@@ -142,6 +142,34 @@ await page.getByRole('button', { name: /Ver estatísticas/ }).click();
 await page.waitForTimeout(300);
 assert.ok((await chart().locator('circle').count()) < total);
 
+step('1.17.1: ponto selecionado + alternar Humor/Energia com registros sem energia não derruba a tela');
+{
+  // Contexto limpo: sem filtros guardados pelos passos anteriores.
+  const p2 = await (await browser.newContext({ viewport: { width: 393, height: 851 }, locale: 'pt-BR' })).newPage();
+  const errs2 = [];
+  p2.on('pageerror', (e) => errs2.push(String(e)));
+  await p2.goto(BASE);
+  await p2.waitForFunction(() => window.__pal?.store.getState().ready);
+  await p2.evaluate(async () => {
+    const st = window.__pal.store;
+    st.setDevice({ onboardingDone: true });
+    await window.__pal.seed();
+    st.getState().data.moodEntries.forEach((m, i) => i % 2 === 0 && st.patch('moodEntries', m.id, { energy: null }));
+  });
+  await p2.goto(BASE + '#/trajetoria/oscilacoes');
+  const c2 = p2.locator('svg[role=group][aria-label^="Gráfico em linha"]');
+  await c2.waitFor();
+  const box2 = await c2.boundingBox();
+  await p2.mouse.click(box2.x + box2.width - 45, box2.y + box2.height / 2);
+  for (let i = 0; i < 4; i++) {
+    await p2.getByRole('button', { name: 'Humor', exact: true }).click();
+    await p2.getByRole('button', { name: 'Energia', exact: true }).click();
+  }
+  await c2.waitFor();
+  assert.equal(await p2.evaluate(() => document.getElementById('root').childElementCount), 1, 'o app continua na tela');
+  assert.deepEqual(errs2, []);
+}
+
 assert.deepEqual(errors, []);
 console.log('\nTodos os fluxos do gráfico em linha passaram.');
 await browser.close();

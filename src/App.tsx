@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
 import { BarChart3, BookOpen, Compass, Map as MapIcon, Sun } from 'lucide-react';
 import { closeTopOverlay } from './app/overlays';
+import { ErrorBoundary } from './ui/ErrorBoundary';
 import { canGoBack, goBack, navigate, useRoute } from './app/router';
 import { store, useStoreState } from './app/store';
 import { useApplyTheme } from './app/theme';
@@ -256,9 +257,11 @@ export function App() {
   return (
     <div className="app">
       <HardMomentProvider>
-        <Suspense fallback={null}>
-          <Screen key={screenKey} />
-        </Suspense>
+        <ErrorBoundary resetKey={route.path}>
+          <Suspense fallback={null}>
+            <Screen key={screenKey} />
+          </Suspense>
+        </ErrorBoundary>
       </HardMomentProvider>
       <BottomNav />
       {message && (

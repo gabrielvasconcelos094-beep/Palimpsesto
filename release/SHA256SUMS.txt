@@ -1,1 +1,1 @@
-8c7f2dcf6a21ef927cc95ea55881936da818389caa4cc35ab8bbf7f3d7ffc262  Palimpsesto-1.17.0.apk
+951943687a4beb6e403c2ffeec46aed79b45e92b6dc2b34321c4ebc780996120  Palimpsesto-1.17.1.apk

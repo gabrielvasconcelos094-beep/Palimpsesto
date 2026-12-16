@@ -30,9 +30,9 @@ await go('/');
 await page.evaluate(() => window.__pal.store.setDevice({ onboardingDone: true }));
 const today = await day(0);
 
-step('manhã: humor "agradável" às 08:00; uma consulta marcada para daqui a 5 dias');
+step('manhã: humor "agradável" no começo do dia (00:01, para valer em qualquer hora); uma consulta marcada para daqui a 5 dias');
 await page.evaluate((k) => {
-  window.__pal.store.upsert('moodEntries', { at: `${k}T08:00:00`, valence: 1, timePrecision: 'exact' });
+  window.__pal.store.upsert('moodEntries', { at: `${k}T00:01:00`, valence: 1, timePrecision: 'exact' });
 }, today);
 const apptDate = await day(5);
 await page.evaluate((d) => window.__pal.store.upsert('appointments', { date: d, forWhom: 'psiquiatria' }), apptDate);

@@ -56,7 +56,9 @@ export function LineChart(props: LineChartProps) {
   const uid = useId();
   const gid = 'lc' + uid.replace(/[^a-zA-Z0-9_-]/g, '');
   const svgRef = useRef<SVGSVGElement>(null);
-  const [sel, setSel] = useState<number | null>(null);
+  // A seleção é guardada pela identidade do ponto, não pela posição: ao trocar humor/energia a lista
+  // visível muda de tamanho, e uma posição antiga apontaria para fora dela (tela branca, até a 1.17).
+  const [selKey, setSelKey] = useState<string | null>(null);
   // Abrir um registro a partir do gráfico: leitura no lugar, sem sair da tela (1.17).
   const [openId, setOpenId] = useState<string | null>(null);
   const H = props.height ?? 244;
@@ -74,7 +76,10 @@ export function LineChart(props: LineChartProps) {
   const dense = visible.length > 80;
   const ticks = useMemo(() => axisTicks(fromMs, toMs), [fromMs, toMs]);
   const dragging = useRef(false);
-  const selected = sel !== null ? visible[sel] : null;
+  const pointKey = (p: SeriesPoint) => `${p.ids[0]}@${p.t}`;
+  const sel = selKey === null ? -1 : visible.findIndex((p) => pointKey(p) === selKey);
+  const selected = sel >= 0 ? visible[sel] : null;
+  const setSel = (i: number | null) => setSelKey(i === null || !visible[i] ? null : pointKey(visible[i]));
 
   const path = (seg: ReturnType<typeof segments>[number]) => seg.points.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join(' ');
 
@@ -92,7 +97,7 @@ export function LineChart(props: LineChartProps) {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault();
       const d = e.key === 'ArrowRight' ? 1 : -1;
-      setSel(sel === null ? (d > 0 ? 0 : visible.length - 1) : Math.max(0, Math.min(visible.length - 1, sel + d)));
+      setSel(sel < 0 ? (d > 0 ? 0 : visible.length - 1) : Math.max(0, Math.min(visible.length - 1, sel + d)));
     }
     if (e.key === 'Escape') setSel(null);
   };

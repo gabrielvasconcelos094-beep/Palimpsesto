@@ -978,3 +978,17 @@ no lugar), pensamentos, experiências, acontecimentos e descobertas abrem em vis
 com "Editar" explícito; "Cancelar" descarta; olhar e fechar não grava nada. Registros novos começam
 em edição. Cartas e Situações já seguiam esse padrão.
 
+
+## 24. Versão 1.17.1 — tela branca ao alternar humor e energia
+
+**Causa.** No gráfico em linha, o ponto selecionado era guardado como *posição* em `visible`. Ao
+desligar Humor ou Energia, `visible` encolhe (registros sem energia saem) e a posição antiga apontava
+para fora da lista: `visible[sel]` virava `undefined`, e o eixo, que testava `selected !== null`,
+lançava `TypeError` ao ler `.day`. Sem tratamento de erros de renderização, o React desmontava o app
+inteiro (tela branca). Só acontecia com um ponto selecionado e registros sem energia — daí o "às vezes".
+
+**Correção.** A seleção passa a ser a *identidade* do ponto (`ids[0]@t`): sobrevive à troca de série
+se o ponto ainda está visível e some limpa se não está. `Evolution` (barras por período) ganhou a
+mesma guarda. **Rede de segurança:** `ErrorBoundary` em volta das telas — um erro de desenho mostra
+"Algo deu errado nesta tela" (dados intactos, "Tentar de novo" / "Ir para o início") e se reinicia a
+cada troca de tela. Teste de regressão em `e2e/linechart.mjs`.
