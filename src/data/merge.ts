@@ -16,6 +16,8 @@ export interface MergeReport {
   /** Diferentes nos dois lados, mas fica a versão deste aparelho (pela regra escolhida). */
   totalKept: number;
   totalIdentical: number;
+  /** Temas personalizados que entram ou são atualizados (sempre mesclados, mesmo sem as preferências). */
+  themes: number;
   /** Observações do reparo de integridade após mesclar (ex.: dois planos de segurança unidos). */
   notes: string[];
 }
@@ -64,15 +66,20 @@ export function mergeData(
 
   // Preferências: temas personalizados sempre são mesclados; o restante só se pedido.
   const themes = new Map(current.preferences.customThemes.map((t) => [t.id, t]));
+  let themeChanges = 0;
   for (const t of incoming.preferences.customThemes) {
     const cur = themes.get(t.id);
-    if (!cur || strategy === 'preferImported' || (strategy === 'newest' && t.updatedAt > cur.updatedAt)) themes.set(t.id, t);
+    if (cur && canonicalJson(cur) === canonicalJson(t)) continue;
+    if (!cur || strategy === 'preferImported' || (strategy === 'newest' && t.updatedAt > cur.updatedAt)) {
+      themes.set(t.id, t);
+      themeChanges++;
+    }
   }
   const basePrefs = opts.importPreferences ? incoming.preferences : current.preferences;
   out.preferences = { ...basePrefs, customThemes: [...themes.values()] };
 
   const { data, report } = repairIntegrity(out as AppData);
-  return { data, report: { perCollection, totalAdded, totalUpdated, totalKept, totalIdentical, notes: report.notes } };
+  return { data, report: { perCollection, totalAdded, totalUpdated, totalKept, totalIdentical, themes: themeChanges, notes: report.notes } };
 }
 
 /** Conteúdo nativo (emoções, fichas e perguntas do app) volta sozinho e não conta como perda. */
@@ -85,6 +92,8 @@ export interface ReplaceLoss {
   newerHere: Partial<Record<CollectionName, number>>;
   totalMissing: number;
   totalNewerHere: number;
+  /** Temas personalizados deste aparelho que não estão no arquivo (as preferências são trocadas). */
+  themesMissing: number;
 }
 
 /**
@@ -92,7 +101,8 @@ export interface ReplaceLoss {
  * caminho realista de perda de dados; a tela mostra isso antes, mesmo havendo cópia de segurança.
  */
 export function replaceLoss(current: AppData, incoming: AppData): ReplaceLoss {
-  const out: ReplaceLoss = { missing: {}, newerHere: {}, totalMissing: 0, totalNewerHere: 0 };
+  const fileThemes = new Set(incoming.preferences.customThemes.map((t) => t.id));
+  const out: ReplaceLoss = { missing: {}, newerHere: {}, totalMissing: 0, totalNewerHere: 0, themesMissing: current.preferences.customThemes.filter((t) => !fileThemes.has(t.id)).length };
   for (const c of COLLECTIONS) {
     const inc = new Map<string, any>(((incoming as any)[c] as any[]).map((e) => [e.id, e]));
     let missing = 0;

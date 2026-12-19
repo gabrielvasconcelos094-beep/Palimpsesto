@@ -101,6 +101,18 @@ export function mdDay(day: string, o: { weekday?: boolean } = {}): string {
   return `${o.weekday ? `${WEEKDAYS[wd]}, ` : ''}${d} de ${MONTHS[m - 1]} de ${y}`;
 }
 
+/**
+ * Data local de um valor que pode ser instante UTC (`createdAt`, ou `at` de descoberta com "Z"/fuso)
+ * ou data/hora local flutuante: o instante é convertido para o fuso do aparelho (como na tela);
+ * a hora flutuante é lida como está.
+ */
+export function localDayOf(v: string): string {
+  if (!/(Z|[+-]\d{2}:?\d{2})$/.test(v)) return v.slice(0, 10);
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return v.slice(0, 10);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 const PERIOD_OF = (h: number) => (h <= 5 ? 'madrugada' : h <= 11 ? 'manhã' : h <= 17 ? 'tarde' : 'noite');
 function mdTime(at: string, precision: MoodEntry['timePrecision']): string {
   if (precision === 'day') return 'sem horário';
@@ -322,12 +334,12 @@ export function buildMarkdown(data: AppData, o: MarkdownOptions): string {
 
   /* Descobertas */
   if (has('discoveries')) {
-    const list = [...data.discoveries].sort((a, b) => a.at.localeCompare(b.at));
+    const list = [...data.discoveries].sort((a, b) => localDayOf(a.at).localeCompare(localDayOf(b.at)));
     push(`## ${MD_SECTIONS.discoveries}`, '');
     if (!list.length) push('_Nenhuma descoberta registrada._', '');
     for (const d of list) {
       push(`### ${mdInline(d.title)}`, '');
-      const meta = [mdDay(d.at), CONFIDENCE_LABELS[d.confidence].label.toLowerCase()];
+      const meta = [mdDay(localDayOf(d.at)), CONFIDENCE_LABELS[d.confidence].label.toLowerCase()];
       if (d.status === 'superseded') meta.push('minha percepção mudou');
       if (d.revisions.length) meta.push(plural(d.revisions.length, 'revisão', 'revisões'));
       push(`_${mdInline(meta.join(' · '))}_`, '');
@@ -364,7 +376,7 @@ export function buildMarkdown(data: AppData, o: MarkdownOptions): string {
     for (const l of list) {
       push(`### ${l.title.trim() ? mdInline(l.title) : 'Carta'}`, '');
       const sealed = l.sealed && !l.openedAt;
-      push(`_Escrita em ${mdDay(l.createdAt.slice(0, 10))}${l.openAt ? ` · para abrir em ${mdDay(l.openAt.slice(0, 10))}` : ''}_`, '');
+      push(`_Escrita em ${mdDay(localDayOf(l.createdAt))}${l.openAt ? ` · para abrir em ${mdDay(localDayOf(l.openAt))}` : ''}_`, '');
       if (sealed) push('_Lacrada: o texto não foi incluído, para continuar guardado até a data._', '');
       else if (l.body.trim()) push(mdBlock(l.body), '');
     }

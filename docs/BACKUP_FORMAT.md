@@ -137,12 +137,12 @@ O usuário então vê um resumo (contagens, intervalo de datas, versão) e escol
   *usar o do arquivo*. Importar o mesmo arquivo duas vezes não duplica nada. Temas
   personalizados são sempre mesclados; as demais preferências só se o usuário pedir.
   A prévia mostra, por coleção, quantos registros entram e quantos são atualizados; se nada
-  muda, a tela diz "Nada a importar" e o botão fica desligado. As observações do reparo após
+  muda (nem registros nem temas personalizados), a tela diz "Nada a importar" e o botão fica desligado. As observações do reparo após
   mesclar (ex.: dois planos de segurança unidos) aparecem antes e depois.
 - **Substituir**: troca tudo pelo conteúdo do arquivo. Exige digitar `SUBSTITUIR`. Antes, a tela
   mostra **o que se perde** (1.18): registros deste aparelho que não existem no arquivo e registros
-  alterados aqui depois da versão do arquivo (`updatedAt` mais novo). Conteúdo nativo do app não
-  conta, pois volta sozinho.
+  alterados aqui depois da versão do arquivo (`updatedAt` mais novo), além de temas personalizados
+  que só existem aqui. Conteúdo nativo do app não conta, pois volta sozinho.
 
 Em ambos os casos, uma **cópia de segurança** do estado atual é criada antes e pode ser
 restaurada em *Cópias de segurança* (as cinco mais recentes são mantidas) ou, logo depois, com
@@ -222,7 +222,8 @@ migração; um backup da 1.6 aberto numa versão anterior preserva os campos des
   `<!-- palimpsesto-markdown v1 -->`, que a importação reconhece para explicar o engano.
   Diário, experiências, acontecimentos, sono, consultas e pauta seguem o período; Mapa,
   descobertas e medicamentos vão inteiros. Data e hora saem da própria string `at` (hora local
-  flutuante) e os níveis usam os nomes escolhidos para a escala. O texto livre vai em citação
+  flutuante); instantes em UTC (`createdAt`, descobertas com fuso) são convertidos para a data
+  local, como na tela. Os níveis usam os nomes escolhidos para a escala. O texto livre vai em citação
   (`> `), com `\`, crases, `*`, `_`, `[ ]`, `< >` e `|` escapados e os marcadores de início de linha
   (`#`, `>`, `-`, `+`, `=`, `~`, `1.`) neutralizados, de modo que uma nota não muda a estrutura
   do documento; as quebras de linha são mantidas. **Privacidade:** pensamentos de morte e

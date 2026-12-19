@@ -157,7 +157,7 @@ function ImportBackup() {
     return mergeData(store.getState().data, s.res.data, dup, { importPreferences: prefs }).report;
   }, [s, mode, dup, prefs]);
   const loss = useMemo(() => (s.step === 'ready' && mode === 'replace' ? replaceLoss(store.getState().data, s.res.data) : null), [s, mode]);
-  const nothingToMerge = !!preview && preview.totalAdded + preview.totalUpdated === 0 && !prefs;
+  const nothingToMerge = !!preview && preview.totalAdded + preview.totalUpdated + preview.themes === 0 && !prefs;
 
   const apply = async () => {
     if (s.step !== 'ready') return;
@@ -168,7 +168,8 @@ function ImportBackup() {
           body:
             (loss && loss.totalMissing + loss.totalNewerHere > 0
               ? `${pl(loss.totalMissing + loss.totalNewerHere, 'registro deste aparelho será perdido', 'registros deste aparelho serão perdidos')}. `
-              : '') + 'Uma cópia de segurança dos dados atuais será criada antes, e você pode desfazer logo em seguida.',
+              : '') +
+            (loss?.themesMissing ? `${pl(loss.themesMissing, 'tema personalizado será removido', 'temas personalizados serão removidos')}. ` : '') + 'Uma cópia de segurança dos dados atuais será criada antes, e você pode desfazer logo em seguida.',
           confirm: 'Substituir',
           danger: true,
         });
@@ -179,6 +180,7 @@ function ImportBackup() {
         const { data, report } = mergeData(store.getState().data, s.res.data, dup, { importPreferences: prefs });
         const undoKey = await store.replaceAll(data, `Antes de mesclar ${s.name}`);
         const parts = [pl(report.totalAdded, 'registro novo', 'registros novos'), pl(report.totalUpdated, 'atualizado', 'atualizados')];
+        if (report.themes) parts.push(pl(report.themes, 'tema personalizado', 'temas personalizados'));
         if (report.totalKept) parts.push(`${pl(report.totalKept, 'mantido', 'mantidos')} como estava${report.totalKept === 1 ? '' : 'm'} neste aparelho`);
         setS({ step: 'done', message: `Mesclagem concluída: ${parts.join(', ')}.`, undoKey, notes: report.notes });
       }
@@ -351,7 +353,8 @@ function ImportBackup() {
                     <p className="xs muted" style={{ margin: 0 }} role="status">
                       Prévia: {pl(preview.totalAdded, 'registro novo', 'registros novos')}, {pl(preview.totalUpdated, 'atualizado', 'atualizados')}
                       {preview.totalKept ? `, ${pl(preview.totalKept, 'diferente mantido', 'diferentes mantidos')} como está neste aparelho` : ''}
-                      {preview.totalIdentical ? `, ${pl(preview.totalIdentical, 'igual', 'iguais')}` : ''}.
+                      {preview.totalIdentical ? `, ${pl(preview.totalIdentical, 'igual', 'iguais')}` : ''}
+                      {preview.themes ? `; ${pl(preview.themes, 'tema personalizado', 'temas personalizados')} novo${preview.themes === 1 ? '' : 's'} ou atualizado${preview.themes === 1 ? '' : 's'}` : ''}.
                     </p>
                   ))}
                 {preview?.notes.map((n) => (
@@ -365,7 +368,7 @@ function ImportBackup() {
               </>
             ) : (
               <>
-                {loss && loss.totalMissing + loss.totalNewerHere > 0 ? (
+                {loss && loss.totalMissing + loss.totalNewerHere + loss.themesMissing > 0 ? (
                   <div className="notice danger small stack" style={{ gap: 6 }} role="alert">
                     <strong>O que se perde ao substituir:</strong>
                     {loss.totalMissing > 0 && (
@@ -379,11 +382,12 @@ function ImportBackup() {
                         {pl(loss.totalNewerHere, 'registro foi alterado', 'registros foram alterados')} neste aparelho depois deste backup; {loss.totalNewerHere === 1 ? 'a alteração volta' : 'as alterações voltam'} à versão do arquivo.
                       </span>
                     )}
+                    {loss.themesMissing > 0 && <span>{pl(loss.themesMissing, 'tema personalizado deste aparelho não está no arquivo e será removido', 'temas personalizados deste aparelho não estão no arquivo e serão removidos')}.</span>}
                     <span>Para não perder nada, use “Mesclar”.</span>
                   </div>
                 ) : (
                   <div className="notice calm small" role="status">
-                    Nada deste aparelho se perde: tudo o que está aqui também está no arquivo, na mesma versão ou mais nova.
+                    Nenhum registro deste aparelho se perde: tudo o que está aqui também está no arquivo, na mesma versão ou mais nova.
                   </div>
                 )}
                 <p className="small muted" style={{ margin: 0 }}>

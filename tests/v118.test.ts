@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { detectWrongFile, exportBackupText, inspectBackup } from '../src/data/backup';
 import { emptyData } from '../src/data/defaults';
-import { buildMarkdown, MD_DEFAULT_SECTIONS, MD_MARKER, mdBlock, mdInline, type MdSection } from '../src/data/markdown';
+import { buildMarkdown, localDayOf, MD_DEFAULT_SECTIONS, MD_MARKER, mdBlock, mdInline, type MdSection } from '../src/data/markdown';
 import { mergeData, replaceLoss } from '../src/data/merge';
 import { describeIssue, parseAppData } from '../src/data/validate';
 import type { AppData } from '../src/domain/schema';
@@ -166,5 +166,32 @@ describe('Importação: erros em linguagem comum', () => {
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.details?.[0]).toMatch(/^Registros de humor, nº 1 \(3 de março de 2026\): humor —/);
+  });
+});
+
+const theme = (id: string) => ({ id, name: 'Tema ' + id, createdAt: T, updatedAt: T, colors: { primary: '#112233', accent: '#aa5500', background: '#ffffff', surface: '#f8f8f8', complement1: '#335577', complement2: '#ccbbaa' } });
+
+describe('Importação: temas personalizados contam', () => {
+  it('um tema novo no arquivo não é "nada a importar"', () => {
+    const here = sample();
+    const file = make({ ...here } as any, { customThemes: [theme('t1')] });
+    const r = mergeData(here, file, 'newest').report;
+    expect([r.totalAdded, r.totalUpdated, r.themes]).toEqual([0, 0, 1]);
+    expect(mergeData(file, file, 'newest').report.themes).toBe(0);
+  });
+  it('substituir conta os temas que só existem aqui', () => {
+    const here = make({}, { customThemes: [theme('t1'), theme('t2')] });
+    const file = make({}, { customThemes: [theme('t1')] });
+    expect(replaceLoss(here, file).themesMissing).toBe(1);
+  });
+});
+
+describe('Markdown: instantes UTC viram a data local; hora flutuante fica como está', () => {
+  it('localDayOf', () => {
+    expect(localDayOf('2026-03-01T10:00:00')).toBe('2026-03-01');
+    expect(localDayOf('2026-03-01')).toBe('2026-03-01');
+    const inst = '2026-03-02T01:30:00.000Z';
+    const d = new Date(inst);
+    expect(localDayOf(inst)).toBe(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
   });
 });
