@@ -342,13 +342,14 @@ export class Store {
    * já devem ter sido validados. Uma cópia de segurança do estado atual é
    * criada ANTES, e a gravação é imediata.
    */
-  async replaceAll(data: AppData, safetyReason: string) {
+  async replaceAll(data: AppData, safetyReason: string): Promise<string> {
     const valid = AppDataSchema.parse(data);
-    await this.createSafetyCopy(safetyReason);
+    const key = await this.createSafetyCopy(safetyReason);
     this.dirtyData = true;
     this.set({ data: syncBuiltIns(valid) });
     await this.flush();
     if (this.state.saveStatus === 'error') throw new Error(this.state.saveError ?? 'Falha ao gravar.');
+    return key;
   }
 
   /** Apaga definitivamente todos os dados pessoais desta instalação. */

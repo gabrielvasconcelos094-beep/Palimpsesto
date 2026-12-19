@@ -11,20 +11,8 @@ import { useAutosave } from '../../ui/useAutosave';
 import { DatePicker } from '../../ui/WhenPicker';
 import { RecordMeta } from './MoodSheet';
 
-export const EVENT_LABELS: Record<EventCategory, string> = {
-  viagem: 'Viagem',
-  trabalho: 'Trabalho',
-  relacoes: 'Relações',
-  conflito: 'Conflito',
-  conquista: 'Conquista',
-  projeto: 'Projeto',
-  rotina: 'Mudança de rotina',
-  inicio: 'Começo',
-  encerramento: 'Encerramento',
-  saude: 'Saúde',
-  medicacao: 'Medicação',
-  outro: 'Outro',
-};
+import { EVENT_LABELS } from '../../domain/scales';
+export { EVENT_LABELS };
 const ICONS: Record<EventCategory, typeof Plane> = {
   viagem: Plane,
   trabalho: Briefcase,

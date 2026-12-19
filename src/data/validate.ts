@@ -29,12 +29,94 @@ export function parseAppData(raw: unknown): ParseResult | ParseError {
   }
   const res = AppDataSchema.safeParse(migrated.data);
   if (!res.success) {
-    const details = res.error.issues.slice(0, 12).map((i) => `${i.path.join('.')}: ${i.message}`);
-    return { ok: false, error: 'O conteúdo não corresponde ao formato esperado.', details };
+    const issues = res.error.issues;
+    const details = issues.slice(0, 12).map((i) => describeIssue(i, migrated.data));
+    if (issues.length > 12) details.push(`… e mais ${issues.length - 12} problema(s) semelhantes.`);
+    return {
+      ok: false,
+      error: `O conteúdo tem ${issues.length === 1 ? 'um registro que não corresponde' : 'registros que não correspondem'} ao formato esperado, por isso nada foi importado.`,
+      details,
+    };
   }
   const { data, report } = repairIntegrity(res.data);
   return { ok: true, data, migratedFrom: migrated.from, integrity: report };
 }
+
+/* ------------------------------------------------------------------ */
+/* Erros de validação em linguagem comum (1.18)                          */
+/* ------------------------------------------------------------------ */
+const FIELD_LABELS: Record<string, string> = {
+  at: 'data e hora',
+  date: 'data',
+  endDate: 'data de fim',
+  startDate: 'início',
+  valence: 'humor',
+  energy: 'energia',
+  emotionIds: 'emoções',
+  indicators: 'indicadores',
+  tags: 'contexto',
+  itemIds: 'atividades',
+  personIds: 'pessoas',
+  note: 'nota',
+  text: 'texto',
+  title: 'título',
+  name: 'nome',
+  label: 'nome',
+  kinds: 'tipos',
+  answers: 'respostas',
+  hours: 'horas de sono',
+  quality: 'qualidade do sono',
+  history: 'histórico',
+  ring: 'proximidade',
+  support: 'faz bem',
+  strain: 'mal-estar',
+  doses: 'doses',
+  id: 'identificador',
+  createdAt: 'data de criação',
+  updatedAt: 'data de alteração',
+  timePrecision: 'precisão do horário',
+  schemaVersion: 'versão do esquema',
+  preferences: 'preferências',
+};
+
+function issueText(i: { code: string; origin?: unknown; message?: string }): string {
+  switch (i.code) {
+    case 'invalid_type':
+      return /received undefined/.test(i.message ?? '') ? 'está faltando' : 'tipo de valor inesperado';
+    case 'too_big':
+      return i.origin === 'string' ? 'texto longo demais' : i.origin === 'array' ? 'itens demais' : 'valor acima do permitido';
+    case 'too_small':
+      return i.origin === 'string' ? 'texto vazio ou curto demais' : i.origin === 'array' ? 'itens de menos' : 'valor abaixo do permitido';
+    case 'invalid_value':
+      return 'valor não reconhecido';
+    case 'invalid_format':
+      return 'formato inválido';
+    default:
+      return 'valor inválido';
+  }
+}
+
+/** "moodEntries.12.valence" → "Registros de humor, nº 13 (3 de março de 2026): humor — valor acima do permitido". */
+export function describeIssue(i: { path: PropertyKey[]; code: string; origin?: unknown; message?: string }, raw: unknown): string {
+  const [c, idx, ...rest] = i.path;
+  const what = issueText(i);
+  if (typeof c === 'string' && (COLLECTIONS as readonly string[]).includes(c) && typeof idx === 'number') {
+    const rec = (raw as any)?.[c]?.[idx];
+    const when = typeof rec?.at === 'string' ? rec.at : typeof rec?.date === 'string' ? rec.date : null;
+    const whenText = when && /^\d{4}-\d{2}-\d{2}/.test(when) ? ` (${dayText(when.slice(0, 10))})` : '';
+    const field = rest.find((p) => typeof p === 'string') as string | undefined;
+    const label = COLLECTION_LABELS[c as CollectionName];
+    return `${label}, nº ${idx + 1}${whenText}${field ? `: ${FIELD_LABELS[field] ?? field}` : ''} — ${what}`;
+  }
+  const field = i.path.filter((p) => typeof p === 'string').pop() as string | undefined;
+  return `${field ? (FIELD_LABELS[field] ?? field) : 'Arquivo'} — ${what}`;
+}
+
+const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const dayText = (d: string) => {
+  const [y, m, dd] = d.split('-').map(Number);
+  return m >= 1 && m <= 12 ? `${dd} de ${MONTHS[m - 1]} de ${y}` : d;
+};
 
 /**
  * Remove ids duplicados (mantém a versão mais recente) e limpa

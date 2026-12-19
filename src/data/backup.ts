@@ -10,13 +10,24 @@
  */
 import { SCHEMA_VERSION, type AppData, type CollectionName } from '../domain/schema';
 import { canonicalJson, decryptText, encryptText, sha256Hex, type EncryptedEnvelope } from './crypto';
+import { MD_MARKER } from './markdown';
 import { countData, parseAppData, type IntegrityReport } from './validate';
 
 export const BACKUP_FORMAT = 'palimpsesto-backup';
 export const BACKUP_FORMAT_VERSION = 1;
-export const APP_VERSION = '1.17.1';
+export const APP_VERSION = '1.18.0';
+
+/**
+ * Texto para quem abrir o arquivo num editor (1.18). Fica fora do checksum e é ignorado na
+ * importação; versões antigas do app também o ignoram.
+ */
+export const BACKUP_ABOUT =
+  'Backup do Palimpsesto (diário de humor e autoconhecimento). Para restaurar ou levar a outro aparelho: Palimpsesto → Ajustes → Seus dados → Importar backup. Não edite este arquivo: a verificação de integridade recusa arquivos alterados.';
+const BACKUP_ABOUT_PROTECTED =
+  'Backup do Palimpsesto protegido por senha. Para restaurar: Palimpsesto → Ajustes → Seus dados → Importar backup, e digite a senha usada ao exportar. Sem a senha, o conteúdo não pode ser lido.';
 
 export interface BackupFile {
+  about?: string;
   format: typeof BACKUP_FORMAT;
   formatVersion: number;
   schemaVersion: number;
@@ -29,6 +40,7 @@ export interface BackupFile {
 
 export async function buildBackup(data: AppData, now = new Date().toISOString()): Promise<BackupFile> {
   return {
+    about: BACKUP_ABOUT,
     format: BACKUP_FORMAT,
     formatVersion: BACKUP_FORMAT_VERSION,
     schemaVersion: data.schemaVersion,
@@ -44,7 +56,7 @@ export async function exportBackupText(data: AppData, password?: string): Promis
   const file = await buildBackup(data);
   const plain = JSON.stringify(file, null, 2);
   if (!password) return plain;
-  return JSON.stringify(await encryptText(plain, password), null, 2);
+  return JSON.stringify({ about: BACKUP_ABOUT_PROTECTED, ...(await encryptText(plain, password)) }, null, 2);
 }
 
 export type BackupInspection =
@@ -64,12 +76,31 @@ export type BackupInspection =
  * Valida um arquivo de backup sem tocar nos dados atuais.
  * Etapas: JSON → formato → versão → (senha) → checksum → migração → esquema → integridade.
  */
+/**
+ * Reconhece arquivos escolhidos por engano (1.18): as outras exportações do próprio app (Markdown,
+ * planilha CSV, relatório PDF) e arquivos que não são JSON, com uma explicação do que fazer.
+ */
+export function detectWrongFile(textValue: string): string | null {
+  const head = textValue.replace(/^\ufeff/, '').trimStart().slice(0, 400);
+  const restore = 'Para restaurar ou mesclar, escolha o backup completo (arquivo .json, gerado em “Backup completo”).';
+  if (head.startsWith(MD_MARKER) || head.startsWith('# Palimpsesto'))
+    return `Este é o texto em Markdown exportado pelo Palimpsesto: ele serve para ler e guardar, não para restaurar. ${restore}`;
+  if (head.startsWith('%PDF')) return `Este é um relatório em PDF: ele serve para ler e compartilhar, não para restaurar. ${restore}`;
+  const first = head.split(/\r?\n/)[0] ?? '';
+  if (first.startsWith('id;') || (first.split(';').length >= 4 && !first.startsWith('{')))
+    return `Esta é uma planilha (CSV) exportada para abrir no Excel ou no Planilhas: ela não guarda tudo e não serve para restaurar. ${restore}`;
+  if (!head.startsWith('{') && !head.startsWith('[')) return `Este arquivo não é um backup do Palimpsesto (não é um arquivo JSON). ${restore}`;
+  return null;
+}
+
 export async function inspectBackup(textValue: string, password?: string): Promise<BackupInspection> {
+  const wrong = detectWrongFile(textValue);
+  if (wrong) return { kind: 'error', error: wrong };
   let raw: any;
   try {
-    raw = JSON.parse(textValue.replace(/^﻿/, ''));
+    raw = JSON.parse(textValue.replace(/^\ufeff/, ''));
   } catch {
-    return { kind: 'error', error: 'O arquivo não é um JSON válido. Ele pode estar incompleto ou não ser um backup do Palimpsesto.' };
+    return { kind: 'error', error: 'O arquivo parece um JSON, mas está incompleto ou corrompido (talvez a cópia ou o download não terminou). Tente exportar o backup de novo.' };
   }
   if (!raw || typeof raw !== 'object') return { kind: 'error', error: 'Arquivo vazio ou irreconhecível.' };
 

@@ -2,7 +2,7 @@
  * Escalas do diário. Os valores internos são fixos; apenas os rótulos
  * podem ser personalizados (Preferences.valenceLabels / energyLabels).
  */
-import type { IndicatorKey, Outcome, Confidence, RepertoireKind } from './schema';
+import type { IndicatorKey, Outcome, Confidence, RepertoireKind, EventCategory } from './schema';
 
 /** Índice 0..4 ↔ valor -2..+2 */
 export const VALENCE_VALUES = [-2, -1, 0, 1, 2] as const;
@@ -163,4 +163,20 @@ export const DISTORTION_LABELS: Record<
   rotulacao: { label: 'Rotulação', hint: '“Sou um fracasso” em vez de “errei nisso”.' },
   personalizacao: { label: 'Personalização', hint: 'Tomar para si a culpa pelo que não depende de você.' },
   comparacao: { label: 'Comparação', hint: 'Medir-se pelos outros, sempre em desvantagem.' },
+};
+
+/** Tipos de acontecimento da linha do tempo (usado na tela e nas exportações). */
+export const EVENT_LABELS: Record<EventCategory, string> = {
+  viagem: 'Viagem',
+  trabalho: 'Trabalho',
+  relacoes: 'Relações',
+  conflito: 'Conflito',
+  conquista: 'Conquista',
+  projeto: 'Projeto',
+  rotina: 'Mudança de rotina',
+  inicio: 'Começo',
+  encerramento: 'Encerramento',
+  saude: 'Saúde',
+  medicacao: 'Medicação',
+  outro: 'Outro',
 };

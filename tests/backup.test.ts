@@ -96,7 +96,7 @@ describe('backup completo', () => {
     delete file.checksum;
     const res = await inspectBackup(JSON.stringify(file));
     expect(res.kind).toBe('error');
-    if (res.kind === 'error') expect(res.details?.join(' ')).toMatch(/moodEntries/);
+    if (res.kind === 'error') expect(res.details?.join(' ')).toMatch(/Registros de humor, nº \d+ \(.*\): humor — valor acima do permitido/);
   });
 
   it('preserva campos desconhecidos (compatibilidade futura)', async () => {

@@ -10,6 +10,7 @@ do aparelho (PIN de bloqueio, biometria, tela privada) **não** entram no backup
 
 ```json
 {
+  "about": "Backup do Palimpsesto (…). Para restaurar: Ajustes → Seus dados → Importar backup.",
   "format": "palimpsesto-backup",
   "formatVersion": 1,
   "schemaVersion": 1,
@@ -23,6 +24,7 @@ do aparelho (PIN de bloqueio, biometria, tela privada) **não** entram no backup
 
 | Campo | Significado |
 |---|---|
+| `about` | Texto para quem abrir o arquivo num editor: o que é e como restaurar (1.18). Opcional, fora do checksum e ignorado na importação (versões antigas também o ignoram). Os arquivos protegidos por senha têm o seu, fora do conteúdo cifrado. |
 | `format` | Sempre `palimpsesto-backup`. Identifica o arquivo. |
 | `formatVersion` | Versão do *envelope*. Muda só se a estrutura externa mudar. |
 | `schemaVersion` | Versão do modelo de dados em `data` (igual a `data.schemaVersion`). |
@@ -107,13 +109,18 @@ Datas "de calendário" usam `YYYY-MM-DD`.
 
 Etapas, todas **antes** de qualquer alteração nos dados atuais:
 
+0. Reconhecimento de arquivos escolhidos por engano (1.18): o texto em Markdown e as planilhas CSV
+   do próprio app, relatórios PDF e arquivos que não são JSON recebem uma explicação de que servem
+   para ler, não para restaurar. Arquivos vazios e acima do limite (60 MB) têm mensagens próprias.
 1. Leitura do JSON (rejeita arquivos truncados ou que não sejam JSON).
 2. Identificação do formato (`format`) e da versão (`formatVersion`).
 3. Se protegido, pedido de senha e decifragem.
 4. Recusa de `schemaVersion` maior que a suportada ("atualize o aplicativo").
 5. Verificação do checksum.
 6. **Migração** de esquemas antigos para o atual (mesma cadeia usada no armazenamento local).
-7. Validação completa do esquema (tipos, limites, valores permitidos).
+7. Validação completa do esquema (tipos, limites, valores permitidos). Os problemas aparecem em
+   linguagem comum — coleção, número do registro, data e campo (ex.: "Registros de humor, nº 13
+   (3 de março de 2026): humor — valor acima do permitido") —, no máximo 12, com o total.
 8. Revisão do conteúdo nativo do Mapa, se ainda não aplicada (`preferences.seedRevision`): novas
    perguntas e fichas entram; reformulações e retiradas só afetam perguntas nativas sem resposta e
    não editadas (as retiradas ficam ocultas, nunca apagadas).
@@ -129,11 +136,17 @@ O usuário então vê um resumo (contagens, intervalo de datas, versão) e escol
   aplica a regra escolhida — *mais recente* (`updatedAt`), *manter o do aparelho* ou
   *usar o do arquivo*. Importar o mesmo arquivo duas vezes não duplica nada. Temas
   personalizados são sempre mesclados; as demais preferências só se o usuário pedir.
-- **Substituir**: troca tudo pelo conteúdo do arquivo. Exige digitar `SUBSTITUIR`.
+  A prévia mostra, por coleção, quantos registros entram e quantos são atualizados; se nada
+  muda, a tela diz "Nada a importar" e o botão fica desligado. As observações do reparo após
+  mesclar (ex.: dois planos de segurança unidos) aparecem antes e depois.
+- **Substituir**: troca tudo pelo conteúdo do arquivo. Exige digitar `SUBSTITUIR`. Antes, a tela
+  mostra **o que se perde** (1.18): registros deste aparelho que não existem no arquivo e registros
+  alterados aqui depois da versão do arquivo (`updatedAt` mais novo). Conteúdo nativo do app não
+  conta, pois volta sozinho.
 
 Em ambos os casos, uma **cópia de segurança** do estado atual é criada antes e pode ser
-restaurada em *Cópias de segurança* (as cinco mais recentes são mantidas). A gravação é
-atômica: se falhar, os dados anteriores permanecem.
+restaurada em *Cópias de segurança* (as cinco mais recentes são mantidas) ou, logo depois, com
+**Desfazer esta importação** (1.18). A gravação é atômica: se falhar, os dados anteriores permanecem.
 
 ## 5. Compatibilidade e evolução
 
@@ -204,3 +217,15 @@ migração; um backup da 1.6 aberto numa versão anterior preserva os campos des
   `createdAt`/`updatedAt`. Atividades saem pelo nome. Células que começam com
   `=`, `+`, `-` ou `@` (exceto números) recebem `'` para evitar fórmulas em planilhas.
 - **PDF**: relatório gerado no aparelho, com período e seções escolhidos.
+- **Markdown** (1.18; `src/data/markdown.ts`): os registros como texto legível, para ler ou
+  levar a um aplicativo de notas. **Não é importável** — a primeira linha é
+  `<!-- palimpsesto-markdown v1 -->`, que a importação reconhece para explicar o engano.
+  Diário, experiências, acontecimentos, sono, consultas e pauta seguem o período; Mapa,
+  descobertas e medicamentos vão inteiros. Data e hora saem da própria string `at` (hora local
+  flutuante) e os níveis usam os nomes escolhidos para a escala. O texto livre vai em citação
+  (`> `), com `\`, crases, `*`, `_`, `[ ]`, `< >` e `|` escapados e os marcadores de início de linha
+  (`#`, `>`, `-`, `+`, `=`, `~`, `1.`) neutralizados, de modo que uma nota não muda a estrutura
+  do documento; as quebras de linha são mantidas. **Privacidade:** pensamentos de morte e
+  autolesão, nomes das pessoas do Círculo e cartas só entram se marcados; sem os pensamentos, o
+  assunto da pauta criado a partir deles também fica de fora; cartas lacradas e não abertas saem
+  sem o texto. O arquivo não é cifrado.

@@ -992,3 +992,32 @@ se o ponto ainda está visível e some limpa se não está. `Evolution` (barras 
 mesma guarda. **Rede de segurança:** `ErrorBoundary` em volta das telas — um erro de desenho mostra
 "Algo deu errado nesta tela" (dados intactos, "Tentar de novo" / "Ir para o início") e se reinicia a
 cada troca de tela. Teste de regressão em `e2e/linechart.mjs`.
+
+## 25. Versão 1.18 — exportar em Markdown e importação mais clara
+
+**Markdown** (Ajustes → Seus dados → Texto; `src/data/markdown.ts`, função pura `buildMarkdown`):
+período com atalhos (30 dias, 3 meses, 12 meses, desde o início) e seções de *conteúdo* — não as
+do PDF, que são em boa parte gráficos. Detalhes de formato, escape e privacidade em
+BACKUP_FORMAT §6. Decisões:
+
+- Nomes do Círculo continuam fora por padrão (a promessa da 1.17 vale: busca, widgets, PDF e
+  planilhas não os têm); no Markdown entram só se a pessoa marcar.
+- Pensamentos de morte e autolesão: desligados, como no PDF; incluídos, o texto termina com o
+  CVV (188) e o SAMU (192).
+- Datas a partir da string (`mdDay`), nunca por `new Date(at).toISOString()`, para não trocar o dia
+  nas bordas do período.
+
+**Importação** (`detectWrongFile`, `replaceLoss`, `MergeReport.totalKept/totalIdentical/notes`,
+`describeIssue`; `store.replaceAll` devolve a chave da cópia de segurança):
+
+- Arquivo errado reconhecido (Markdown/CSV/PDF do app, não JSON); vazio e grande demais separados.
+- Mesclar: prévia por coleção (novos · atualizados · "já está aqui"), "Nada a importar" desliga o
+  botão, observações do reparo aparecem (antes eram descartadas).
+- Substituir: aviso do que se perde (só aqui; alterado aqui depois do backup) com o convite a mesclar.
+- Depois de importar: **Desfazer esta importação** restaura a cópia criada antes.
+- Erros de validação em linguagem comum; o filtro do seletor aceita também `text/plain` e
+  `application/octet-stream` (arquivos do Drive/e-mail chegam sem o tipo `json` — a verificação
+  reconhece o que não for backup). Senha limpa ao abrir ou cancelar.
+- Fora, de propósito: importar só parte dos registros válidos ou ignorar o checksum — a
+  integridade do arquivo continua sendo tudo ou nada.
+

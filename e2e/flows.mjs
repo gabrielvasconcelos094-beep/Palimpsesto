@@ -114,7 +114,7 @@ await page.getByRole('button', { name: 'Substituir' }).click();
 await page.getByLabel(/digite SUBSTITUIR/).fill('substituir');
 await page.getByRole('button', { name: 'Substituir dados' }).click();
 await page.getByRole('alertdialog').getByRole('button', { name: 'Substituir' }).click();
-await page.getByText(/Dados substituídos com sucesso/).waitFor();
+await page.getByText(/Dados substituídos pelo conteúdo do arquivo/).waitFor();
 const after = await data();
 assert.deepEqual(after.experiences, before.experiences);
 assert.deepEqual(after.answers, before.answers);

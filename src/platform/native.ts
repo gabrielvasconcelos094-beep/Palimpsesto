@@ -131,7 +131,10 @@ function bytesToBase64(bytes: Uint8Array) {
 }
 
 /** Abre o seletor de arquivos e devolve o texto escolhido. */
-export function pickTextFile(accept = '.json,application/json'): Promise<{ name: string; text: string } | null> {
+/** Limite de leitura: acima disso o arquivo nem é lido (a tela explica). */
+export const MAX_IMPORT_BYTES = 60 * 1024 * 1024;
+
+export function pickTextFile(accept = '.json,application/json'): Promise<{ name: string; text: string; size: number } | null> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
@@ -141,8 +144,8 @@ export function pickTextFile(accept = '.json,application/json'): Promise<{ name:
       const f = input.files?.[0];
       input.remove();
       if (!f) return resolve(null);
-      if (f.size > 60 * 1024 * 1024) return resolve({ name: f.name, text: '' });
-      resolve({ name: f.name, text: await f.text() });
+      if (f.size > MAX_IMPORT_BYTES) return resolve({ name: f.name, text: '', size: f.size });
+      resolve({ name: f.name, text: await f.text(), size: f.size });
     };
     document.body.appendChild(input);
     input.click();
