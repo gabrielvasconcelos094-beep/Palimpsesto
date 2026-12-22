@@ -6,6 +6,7 @@
  * - Testes: memória.
  */
 export interface StorageAdapter {
+  /** null SOMENTE se a chave não existe; qualquer falha de leitura precisa lançar erro. */
   read(key: string): Promise<string | null>;
   /** Deve ser atômica: ou o conteúdo antigo, ou o novo — nunca um meio-termo. */
   write(key: string, value: string): Promise<void>;
@@ -18,7 +19,13 @@ export class MemoryStorage implements StorageAdapter {
   readonly kind = 'memory' as const;
   map = new Map<string, string>();
   failNextWrite = false;
+  /** Quantas leituras seguidas falham (testes). */
+  failReads = 0;
   async read(key: string) {
+    if (this.failReads > 0) {
+      this.failReads--;
+      throw new Error('falha simulada de leitura');
+    }
     return this.map.get(key) ?? null;
   }
   async write(key: string, value: string) {

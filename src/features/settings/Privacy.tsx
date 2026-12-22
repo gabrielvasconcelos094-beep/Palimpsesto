@@ -106,7 +106,12 @@ export function PrivacyPage() {
             disabled={erase.trim().toUpperCase() !== 'APAGAR'}
             onClick={async () => {
               if (await ask({ title: 'Apagar tudo definitivamente?', body: 'Esta é a última confirmação.', confirm: 'Apagar tudo', danger: true })) {
-                await store.eraseEverything();
+                try {
+                  await store.eraseEverything();
+                } catch (e: any) {
+                  toast(`Não foi possível apagar tudo: ${e?.message ?? e}. Tente de novo.`, 6000);
+                  return;
+                }
                 // Nada de lembretes ou arquivos exportados sobrando de dados que não existem mais.
                 await syncAllReminders([]);
                 await clearExportCache();

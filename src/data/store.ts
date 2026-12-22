@@ -37,6 +37,11 @@ export interface StoreState {
   saveError: string | null;
   /** Mensagem exibida uma vez se foi preciso recuperar dados. */
   recoveryNotice: string | null;
+  /**
+   * O arquivo existe (ou pode existir) mas o aparelho não conseguiu lê-lo. Enquanto isso, o
+   * app não mostra dados vazios nem grava nada: começar do zero aqui apagaria o que está lá.
+   */
+  loadError: string | null;
 }
 
 type Listener = () => void;
@@ -55,6 +60,8 @@ export class Store {
   constructor(
     private storage: StorageAdapter,
     private debounceMs = 350,
+    /** Espera entre as tentativas de leitura ao abrir (ms). */
+    private readRetryMs = 200,
   ) {
     this.state = {
       data: initialData(),
@@ -63,6 +70,7 @@ export class Store {
       saveStatus: 'idle',
       saveError: null,
       recoveryNotice: null,
+      loadError: null,
     };
   }
 
@@ -78,50 +86,86 @@ export class Store {
   }
 
   /* ------------------------------ carregamento ---------------------------- */
+  /** Lê com novas tentativas; null SÓ quando o arquivo não existe. Falha persistente lança erro. */
+  private async readSafe(key: string): Promise<string | null> {
+    for (let i = 0; ; i++) {
+      try {
+        return await this.storage.read(key);
+      } catch (e) {
+        if (i >= 2) throw e;
+        await new Promise((r) => setTimeout(r, this.readRetryMs));
+      }
+    }
+  }
+
   async load(): Promise<void> {
+    this.set({ loadError: null });
+    try {
+      await this.loadUnsafe();
+    } catch (e: any) {
+      // Nada foi carregado: ver `loadError`. Os arquivos ficam exatamente como estavam.
+      this.set({ ready: false, loadError: e?.message ?? String(e) });
+    }
+  }
+
+  private async loadUnsafe(): Promise<void> {
     const notices: string[] = [];
     let data: AppData | null = null;
 
     let migratedFrom = SCHEMA_VERSION;
     let rawMain: string | null = null;
-    const tryKey = async (key: string): Promise<AppData | null> => {
-      const raw = await this.storage.read(key).catch(() => null);
-      if (raw === null) return null;
+    /** Interpreta um arquivo; se estiver danificado, preserva-o à parte e devolve o motivo. */
+    const tryParse = async (key: string, raw: string, pick = (j: any) => j): Promise<string | null> => {
       try {
-        const parsed = parseAppData(JSON.parse(raw));
-        if (parsed.ok) {
-          migratedFrom = parsed.migratedFrom;
-          rawMain = raw;
-          return parsed.data;
-        }
-        throw new Error(parsed.error);
-      } catch (e) {
-        // Preserva o arquivo problemático para eventual recuperação manual.
+        const parsed = parseAppData(pick(JSON.parse(raw)));
+        if (!parsed.ok) throw new Error(parsed.error);
+        migratedFrom = parsed.migratedFrom;
+        rawMain = raw;
+        data = parsed.data;
+        return null;
+      } catch (e: any) {
         await this.storage.write(`corrupt-${Date.now()}-${key}`, raw).catch(() => {});
-        throw e;
+        return e?.message ?? String(e);
       }
     };
 
-    let hadMain = false;
-    try {
-      hadMain = (await this.storage.read(KEY_DATA).catch(() => null)) !== null;
-      data = await tryKey(KEY_DATA);
-    } catch (e: any) {
-      notices.push(`O arquivo principal não pôde ser lido (${e?.message ?? e}).`);
-      try {
-        data = await tryKey(KEY_PREV);
-        if (data) notices.push('Os dados foram restaurados da cópia da sessão anterior.');
-      } catch {
-        data = null;
-      }
-      if (!data) notices.push('Não havia cópia válida; uma cópia do arquivo danificado foi preservada.');
-    }
+    // Falha de LEITURA (diferente de arquivo ausente ou danificado) interrompe o carregamento.
+    // As configurações entram aqui também: sem elas o bloqueio por PIN pareceria desligado.
+    const main = await this.readSafe(KEY_DATA);
+    const rawDevice = await this.readSafe(KEY_DEVICE);
 
-    const fresh = !data;
-    data = syncBuiltIns(data ?? initialData());
+    if (main !== null) {
+      const problem = await tryParse(KEY_DATA, main);
+      if (problem) notices.push(`O arquivo principal não pôde ser lido (${problem}).`);
+    }
+    let fromPrev = false;
+    if (!data) {
+      const prev = await this.readSafe(KEY_PREV);
+      if (prev !== null && !(await tryParse(KEY_PREV, prev))) {
+        fromPrev = true;
+        if (main === null) notices.push('O arquivo principal não foi encontrado.');
+        notices.push('Os dados foram restaurados da cópia da sessão anterior.');
+      }
+    }
+    if (!data) {
+      for (const key of (await this.storage.list(SAFETY_PREFIX)).reverse()) {
+        const raw = await this.readSafe(key);
+        if (raw === null || (await tryParse(key, raw, (j) => j.data))) continue;
+        const when = String(JSON.parse(raw).createdAt ?? '').slice(0, 10);
+        if (main === null) notices.push('O arquivo principal não foi encontrado.');
+        notices.push(`Os dados foram restaurados de uma cópia de segurança interna${when ? ` de ${when.split('-').reverse().join('/')}` : ''}: registros feitos depois dela podem faltar.`);
+        // Já vem de uma cópia guardada: não há arquivo original para preservar na migração.
+        rawMain = null;
+        break;
+      }
+    }
+    const loaded = data as AppData | null; // atribuído dentro de tryParse
+    if (!loaded && notices.length) notices.push('Não havia cópia válida; uma cópia do arquivo danificado foi preservada.');
+
+    const fresh = !loaded;
+    data = syncBuiltIns(loaded ?? initialData());
 
     let device = defaultDevice();
-    const rawDevice = await this.storage.read(KEY_DEVICE).catch(() => null);
     if (rawDevice) {
       try {
         device = DeviceSettingsSchema.parse(JSON.parse(rawDevice));
@@ -142,8 +186,9 @@ export class Store {
 
     this.set({ data, device, ready: true, recoveryNotice: notices.length ? notices.join(' ') : null });
 
-    // Cópia da sessão anterior: o último arquivo bom vira data.prev.json.
-    if (hadMain && !notices.length && !migrated) {
+    // Cópia da sessão anterior: o último arquivo bom vira data.prev.json. Depois de uma
+    // recuperação ela fica como está, para não trocar a cópia boa por uma incompleta.
+    if (main !== null && !fromPrev && !notices.length && !migrated) {
       await this.storage.write(KEY_PREV, JSON.stringify(data)).catch(() => {});
     }
     if (fresh || notices.length || migrated) {
@@ -169,6 +214,7 @@ export class Store {
       this.timer = null;
     }
     this.chain = this.chain.then(async () => {
+      if (this.state.loadError !== null) return; // nunca por cima de dados que não puderam ser lidos
       if (!this.dirtyData && !this.dirtyDevice) return;
       const writeData = this.dirtyData;
       const writeDevice = this.dirtyDevice;
@@ -190,6 +236,7 @@ export class Store {
   }
 
   private commitData(data: AppData) {
+    if (this.state.loadError !== null) throw new Error('Os dados ainda não foram carregados.');
     this.dirtyData = true;
     this.set({ data });
     this.schedule();
@@ -310,13 +357,13 @@ export class Store {
     const key = `${SAFETY_PREFIX}${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
     await this.storage.write(key, JSON.stringify({ reason, createdAt: nowIso(), data: this.state.data }));
     // Mantém apenas as 5 mais recentes.
-    const all = await this.storage.list(SAFETY_PREFIX);
+    const all = await this.storage.list(SAFETY_PREFIX).catch(() => [] as string[]);
     for (const old of all.slice(0, Math.max(0, all.length - 5))) await this.storage.remove(old).catch(() => {});
     return key;
   }
 
   async listSafetyCopies(): Promise<Array<{ key: string; reason: string; createdAt: string }>> {
-    const keys = await this.storage.list(SAFETY_PREFIX);
+    const keys = await this.storage.list(SAFETY_PREFIX).catch(() => [] as string[]);
     const out = [];
     for (const key of keys.reverse()) {
       try {
@@ -361,6 +408,9 @@ export class Store {
     await this.flush();
     // Sobrescreve também a cópia da sessão anterior.
     await this.storage.remove(KEY_PREV).catch(() => {});
+    // "Apagado" precisa ser verdade: confere o que sobrou em vez de supor.
+    const left = (await this.storage.list('')).filter((k) => k !== KEY_DATA && k !== KEY_DEVICE);
+    if (left.length || this.state.saveStatus === 'error') throw new Error('alguns arquivos não puderam ser removidos');
   }
 }
 

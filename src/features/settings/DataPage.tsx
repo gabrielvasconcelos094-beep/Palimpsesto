@@ -56,7 +56,12 @@ function ExportBackup({ lastBackupAt }: { lastBackupAt: string | null }) {
     try {
       await store.flush();
       const text = await exportBackupText(store.getState().data, protect ? pw : undefined);
-      await deliverFile(`palimpsesto-backup-${stamp()}${protect ? '-protegido' : ''}.json`, text, 'application/json');
+      const how = await deliverFile(`palimpsesto-backup-${stamp()}${protect ? '-protegido' : ''}.json`, text, 'application/json');
+      if (how === 'cancelled') {
+        // Só conta como backup o arquivo que saiu do app.
+        toast('Nada foi salvo: escolha um destino para o arquivo.', 5000);
+        return;
+      }
       store.setDevice({ lastBackupAt: new Date().toISOString() });
       toast('Backup gerado.');
       setPw('');

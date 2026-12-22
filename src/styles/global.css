@@ -1131,6 +1131,29 @@ button.list-row:active {
   white-space: nowrap;
 }
 
+/* Falha ao gravar: fica até resolver, acima da navegação. */
+.save-failed {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--nav-h) + var(--safe-bottom) + 12px);
+  z-index: 59;
+  max-width: 656px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  background: var(--danger);
+  color: var(--bg);
+  border-radius: var(--radius);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+}
+.save-failed.raised {
+  bottom: calc(var(--nav-h) + var(--safe-bottom) + 72px);
+}
+
 /* Hoje — últimos 7 dias */
 .week-strip {
   display: grid;

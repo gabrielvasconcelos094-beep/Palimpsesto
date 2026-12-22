@@ -28,12 +28,18 @@ export class NativeFileStorage implements StorageAdapter {
   private p(key: string) {
     return `${DIR}/${key}`;
   }
+  /** null só quando o arquivo não existe; outra falha é um erro (ver StorageAdapter.read). */
   private async readRaw(path: string): Promise<string | null> {
     try {
       const r = await Filesystem.readFile({ path, directory: Directory.Data, encoding: Encoding.UTF8 });
       return typeof r.data === 'string' ? r.data : await (r.data as Blob).text();
-    } catch {
-      return null;
+    } catch (e: any) {
+      if (e?.code === 'OS-PLUG-FILE-0008') return null;
+      // Código desconhecido: quem diz se o arquivo existe é a lista da pasta.
+      const { files } = await Filesystem.readdir({ path: DIR, directory: Directory.Data });
+      const name = path.slice(DIR.length + 1);
+      if (!files.some((f: any) => (typeof f === 'string' ? f : f.name) === name)) return null;
+      throw e;
     }
   }
   async read(key: string) {
@@ -60,15 +66,11 @@ export class NativeFileStorage implements StorageAdapter {
   }
   async list(prefix: string) {
     await this.ready;
-    try {
-      const r = await Filesystem.readdir({ path: DIR, directory: Directory.Data });
-      return r.files
-        .map((f: any) => (typeof f === 'string' ? f : f.name))
-        .filter((n: string) => !n.endsWith('.tmp') && n.startsWith(prefix))
-        .sort();
-    } catch {
-      return [];
-    }
+    const r = await Filesystem.readdir({ path: DIR, directory: Directory.Data });
+    return r.files
+      .map((f: any) => (typeof f === 'string' ? f : f.name))
+      .filter((n: string) => !n.endsWith('.tmp') && n.startsWith(prefix))
+      .sort();
   }
 }
 
@@ -87,7 +89,7 @@ export function createStorage(): StorageAdapter {
  * de compartilhamento (Salvar no dispositivo, Drive, e-mail…). No navegador,
  * faz o download.
  */
-export async function deliverFile(filename: string, content: string | Uint8Array, mime: string): Promise<'shared' | 'downloaded'> {
+export async function deliverFile(filename: string, content: string | Uint8Array, mime: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
   if (isNative()) {
     const isText = typeof content === 'string';
     const data = isText ? (content as string) : bytesToBase64(content as Uint8Array);
@@ -101,8 +103,9 @@ export async function deliverFile(filename: string, content: string | Uint8Array
     try {
       await Share.share({ title: filename, files: [res.uri], dialogTitle: 'Salvar ou enviar arquivo' });
     } catch (e: any) {
-      // Cancelar a folha de compartilhamento não é erro.
+      // Fechar a folha sem escolher destino não é erro — mas nada foi salvo, e a tela diz isso.
       if (!/cancel/i.test(String(e?.message ?? e))) throw e;
+      return 'cancelled';
     }
     return 'shared';
   }

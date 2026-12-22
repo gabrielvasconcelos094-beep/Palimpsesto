@@ -108,6 +108,50 @@ function Screen() {
   }
 }
 
+/**
+ * Os dados existem, mas o aparelho não conseguiu lê-los agora. Abrir "vazio" seria assustador
+ * e perigoso (a próxima gravação apagaria o que está lá): o app espera e não grava nada.
+ */
+function LoadFailed({ detail }: { detail: string }) {
+  const [busy, setBusy] = useState(false);
+  const retry = async () => {
+    setBusy(true);
+    await store.load();
+    setBusy(false);
+  };
+  return (
+    <div className="page no-nav" role="alert" style={{ paddingTop: 72, maxWidth: 520, margin: '0 auto' }}>
+      <h1 className="page-title">Não consegui abrir seus dados agora</h1>
+      <p className="muted" style={{ marginTop: 14 }}>
+        O aparelho não deixou ler o arquivo. Ele não foi apagado nem alterado, e nada será gravado por cima dele. Costuma ser passageiro: tente de novo, ou feche o app e
+        reinicie o aparelho.
+      </p>
+      <p className="muted">Não desinstale o app nem limpe os dados dele: isso, sim, apagaria seus registros.</p>
+      <button className="btn primary" style={{ marginTop: 12 }} disabled={busy} onClick={retry}>
+        {busy ? 'Tentando…' : 'Tentar de novo'}
+      </button>
+      <p className="xs faint" style={{ marginTop: 22 }}>
+        Detalhe técnico: {detail}
+      </p>
+    </div>
+  );
+}
+
+/** Gravação falhou: precisa ser visível em qualquer tela, ou a pessoa segue escrevendo à toa. */
+function SaveFailed({ detail, raised }: { detail: string | null; raised: boolean }) {
+  return (
+    <div className={`save-failed${raised ? ' raised' : ''}`} role="alert">
+      <div className="grow">
+        <strong>Suas últimas alterações não foram salvas.</strong> Não feche o app. Verifique se há espaço livre no aparelho.
+        {detail && <div className="xs">{detail}</div>}
+      </div>
+      <button className="toast-action" onClick={() => void store.flush()}>
+        Tentar de novo
+      </button>
+    </div>
+  );
+}
+
 function BottomNav() {
   const { parts } = useRoute();
   const current = '/' + (parts[0] ?? '');
@@ -250,6 +294,7 @@ export function App() {
     };
   }, [route.path]);
 
+  if (st.loadError !== null) return <LoadFailed detail={st.loadError} />;
   if (!st.ready) return <div className="lock" aria-busy="true" />;
   if (locked && st.device.lock.enabled) return <LockScreen onUnlock={() => setLocked(false)} />;
   if (!st.device.onboardingDone) return <Onboarding />;
@@ -264,6 +309,7 @@ export function App() {
         </ErrorBoundary>
       </HardMomentProvider>
       <BottomNav />
+      {st.saveStatus === 'error' && <SaveFailed detail={st.saveError} raised={!!message} />}
       {message && (
         <div className="toast" role="status">
           <span>{message.text}</span>
