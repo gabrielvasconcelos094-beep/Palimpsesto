@@ -1814,3 +1814,67 @@ a[href^='tel:']:not(.btn) {
   position: relative;
   z-index: 1;
 }
+
+/* ------------------------------------------------------------------ */
+/* Releitura de uma semana ou de um mês (1.19)                         */
+/* ------------------------------------------------------------------ */
+.review-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  margin-top: 18px;
+}
+.review-days button {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 0;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: inherit;
+}
+.review-days button:not(:disabled):active {
+  background: var(--surface-2);
+}
+.review-days .n {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+.review-days .future .week-empty {
+  visibility: hidden;
+}
+.review-lead {
+  font-family: var(--font-display);
+  font-size: calc(var(--fs-lg) * var(--display-scale, 1));
+  line-height: 1.45;
+  margin: 18px 0 14px;
+  text-wrap: pretty;
+}
+.review-note {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-left: 2px solid var(--line-strong);
+  padding: 2px 0 2px 14px;
+  color: inherit;
+}
+.review-note .quote,
+.clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.clamp-3 {
+  -webkit-line-clamp: 3;
+}

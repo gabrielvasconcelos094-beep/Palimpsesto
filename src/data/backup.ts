@@ -15,7 +15,7 @@ import { countData, parseAppData, type IntegrityReport } from './validate';
 
 export const BACKUP_FORMAT = 'palimpsesto-backup';
 export const BACKUP_FORMAT_VERSION = 1;
-export const APP_VERSION = '1.18.0';
+export const APP_VERSION = '1.19.0';
 
 /**
  * Texto para quem abrir o arquivo num editor (1.18). Fica fora do checksum e é ignorado na

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Compass, Feather, Heart, Leaf, LifeBuoy, Mail, Search, Settings, Sparkles } from 'lucide-react';
+import { BookOpen, BookOpenText, Compass, Feather, HardDriveDownload, Heart, Leaf, LifeBuoy, Mail, Search, Settings, Sparkles } from 'lucide-react';
 import { timeLabel } from '../journal/Journal';
 import { navigate, useRoute } from '../../app/router';
 import { parseValence } from '../../app/widgetActions';
@@ -10,7 +10,8 @@ import { isUpcoming } from '../../domain/situations';
 import { dailyQuestion } from '../../domain/daily';
 import { useHardMoment } from '../care/HardMoment';
 import { supportFor, supportTarget, type SupportKind } from '../../domain/support';
-import { dayKey, fold, seededRandom } from '../../domain/util';
+import { addDays, dayKey, fold, plural, seededRandom } from '../../domain/util';
+import { backupDue, reviewPrompt } from '../../domain/nudges';
 import { fmtDate, Page, Section, WEEKDAYS, MONTHS } from '../../ui/components';
 import { MoodDot, ValenceMark } from '../../ui/pickers';
 import { MoodSheet } from '../journal/MoodSheet';
@@ -286,6 +287,8 @@ export function Today() {
         </Section>
       )}
 
+      <QuietNudge now={now} />
+
       {question && (
         <Section kicker="Uma pergunta, se quiser">
           <button className="card soft" onClick={() => navigate(`/mapa/pergunta/${question.id}`)}>
@@ -310,6 +313,48 @@ export function Today() {
         entryId={sheet.id}
       />
     </Page>
+  );
+}
+
+/**
+ * No máximo um aviso por vez, sempre dispensável, e nunca depois de um registro difícil: backup
+ * (os dados só existem neste aparelho) ou o convite para reler o mês que terminou.
+ */
+function QuietNudge({ now }: { now: Date }) {
+  const data = useData();
+  const device = useStoreState().device;
+  const target = supportTarget(data);
+  if ((target && target.valence < 0) || thoughtsOn(data.hardThoughts, dayKey(now)).length) return null;
+  const due = backupDue(data, device, now);
+  const month = due ? null : reviewPrompt(data, device, now);
+  if (!due && !month) return null;
+  const name = month ? MONTHS[Number(month.slice(5, 7)) - 1] : '';
+  const open = () => navigate(due ? '/ajustes/dados' : `/trajetoria/releitura?k=month&d=${month}-01`);
+  const later = () => store.setDevice(due ? { backupSnoozedUntil: dayKey(addDays(now, 14)) } : { dismissedReview: month });
+  return (
+    <div className="card row nudge" style={{ alignItems: 'flex-start', marginTop: 26 }}>
+      <span className="ico-tile" aria-hidden>
+        {due ? <HardDriveDownload size={18} strokeWidth={1.8} /> : <BookOpenText size={18} strokeWidth={1.8} />}
+      </span>
+      <div className="grow">
+        <div className="title">{due ? 'Seus registros só existem neste aparelho' : `${name.replace(/^./, (c) => c.toUpperCase())} terminou`}</div>
+        <p className="small muted" style={{ margin: '4px 0 0' }}>
+          {due
+            ? due.daysSince === null
+              ? 'Se o celular se perder, eles se perdem junto. Um backup leva um minuto.'
+              : `O último backup tem ${due.daysSince} dias; depois dele vieram ${plural(due.fresh, 'registro', 'registros')}.`
+            : 'Quer reler o mês pelas coisas que você escreveu?'}
+        </p>
+        <div className="row wrap" style={{ marginTop: 8, gap: 4 }}>
+          <button className="btn secondary sm" onClick={open}>
+            {due ? 'Fazer backup' : `Reler ${name}`}
+          </button>
+          <button className="btn ghost sm" onClick={later}>
+            Agora não
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

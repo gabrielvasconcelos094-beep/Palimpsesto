@@ -112,6 +112,11 @@ export const MIGRATIONS: Record<number, Migration> = {
     people: d.people ?? [],
     moodEntries: (d.moodEntries ?? []).map((m: any) => ({ ...m, personIds: m.personIds ?? [] })),
   }),
+  /**
+   * 6 → 7
+   * Releituras: nova coleção `reviews` (vazia). Nada existente muda.
+   */
+  6: (d) => ({ ...d, schemaVersion: 7, reviews: d.reviews ?? [] }),
 };
 
 export class NewerSchemaError extends Error {

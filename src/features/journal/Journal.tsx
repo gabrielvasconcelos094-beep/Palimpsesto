@@ -1,5 +1,5 @@
 import { startTransition, useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Feather, Flag, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { BookOpenText, ChevronLeft, ChevronRight, Feather, Flag, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { navigate, setQuery, useRoute } from '../../app/router';
 import { useSharedFilters } from '../../app/filters';
 import { useData } from '../../app/store';
@@ -10,7 +10,7 @@ import { HeartHandshake } from 'lucide-react';
 import { activeCount, contextFor, describeFilters, isRetro, matchEvent, matchExperience, matchMood, NO_FILTERS, periodDays } from '../../domain/filters';
 import { addDays, dayKey, startOfWeek, plural } from '../../domain/util';
 import { dayResult } from '../../domain/valence';
-import { Empty, fmtDate, fmtMonth, Page, relativeDay, Segmented, Sheet } from '../../ui/components';
+import { Empty, fmtDate, fmtMonth, MONTHS, Page, relativeDay, Segmented, Sheet } from '../../ui/components';
 import { FilterSheet, FilterSummary } from '../../ui/FilterSheet';
 import { MoodDot, TagList, ValenceMark } from '../../ui/pickers';
 import { periodOfHour } from '../../ui/WhenPicker';
@@ -430,6 +430,11 @@ export function CalendarView({
         do dia (a média arredondada ao nível mais próximo; no empate, para longe do neutro) e o número indica quantos registros há. Toque no dia para ver cada um. Dias sem registro
         ficam em branco — não contam como neutros.
       </p>
+      {monthEntries.length > 0 && (
+        <button className="btn ghost sm" style={{ paddingLeft: 0 }} onClick={() => navigate(`/trajetoria/releitura?k=month&d=${monthKey}-01`)}>
+          <BookOpenText size={15} /> Reler {MONTHS[month.getMonth()]}
+        </button>
+      )}
       {selected && (
         <div style={{ marginTop: 14 }}>
           <div className="row between">

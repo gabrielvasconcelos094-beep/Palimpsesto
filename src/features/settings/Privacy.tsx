@@ -4,7 +4,7 @@ import { store, useStoreState } from '../../app/store';
 import { toast } from '../../app/toast';
 import { hashPin, verifyPin } from '../../data/crypto';
 import { biometricAuthenticate, biometricAvailable, clearExportCache, setPrivacyScreen } from '../../platform/native';
-import { syncAllReminders } from '../../platform/reminders';
+import { syncAllReminders, syncDaily } from '../../platform/reminders';
 import { Field, Page, Section, Sheet, Toggle, useConfirm } from '../../ui/components';
 
 export function PrivacyPage() {
@@ -114,6 +114,7 @@ export function PrivacyPage() {
                 }
                 // Nada de lembretes ou arquivos exportados sobrando de dados que não existem mais.
                 await syncAllReminders([]);
+                await syncDaily([]);
                 await clearExportCache();
                 location.hash = '#/';
                 location.reload();

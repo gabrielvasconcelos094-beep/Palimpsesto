@@ -244,6 +244,25 @@ export function repairIntegrity(input: AppData): { data: AppData; report: Integr
     report.notes.push(`${plans.length} planos de segurança foram unidos em um só (nenhuma linha foi perdida, exceto repetidas).`);
     data.safetyPlans = [merged];
   }
+  // Releituras: uma por período. Duas (dois aparelhos) viram uma só, e o outro texto fica como camada.
+  const byPeriod = new Map<string, any>();
+  for (const r of [...data.reviews].sort((a: any, b: any) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))) {
+    const k = `${r.kind}|${r.start}`;
+    const kept = byPeriod.get(k);
+    if (!kept) byPeriod.set(k, r);
+    else {
+      const own = r.text.trim() && r.text.trim() !== kept.text.trim() ? [{ text: r.text, at: r.updatedAt }] : [];
+      const seen = new Set<string>();
+      const layers = [...kept.layers, ...r.layers, ...own]
+        .filter((l: any) => !seen.has(`${l.at}|${l.text}`) && seen.add(`${l.at}|${l.text}`))
+        .sort((a: any, b: any) => a.at.localeCompare(b.at));
+      byPeriod.set(k, { ...kept, layers });
+    }
+  }
+  if (byPeriod.size !== data.reviews.length) {
+    report.notes.push('Releituras do mesmo período foram unidas; o texto mais antigo ficou como camada.');
+    data.reviews = [...byPeriod.values()];
+  }
   if (report.duplicateIds) report.notes.push(`${plural(report.duplicateIds, 'registro', 'registros')} com identificador repetido: unificados.`);
   return { data: data as AppData, report };
 }
@@ -276,4 +295,5 @@ export const COLLECTION_LABELS: Record<CollectionName, string> = {
   medications: 'Medicamentos',
   hardThoughts: 'Pensamentos de morte e autolesão',
   people: 'Pessoas do Círculo das Relações',
+  reviews: 'Releituras de semanas e meses',
 };

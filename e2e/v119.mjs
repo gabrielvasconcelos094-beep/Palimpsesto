@@ -19,7 +19,7 @@ async function open(opts = {}) {
   await p.evaluate(() => window.__pal.store.setDevice({ onboardingDone: true }));
   return p;
 }
-const shot = (p, n) => (SHOT ? p.screenshot({ path: `${SHOT}/${n}.png` }) : null);
+const shot = (p, n) => (SHOT ? p.screenshot({ path: `${SHOT}/${n}.png`, fullPage: n === 'releitura' }) : null);
 
 /* 1. Leitura falhando: a tela explica, nada é gravado, e "Tentar de novo" recupera. */
 {
@@ -91,7 +91,7 @@ for (const [width, textScale, visualStyle] of [[360, 1.4, 'minimal'], [320, 1.4,
   const p = await open({ viewport: { width, height: 740 } });
   await p.evaluate(async (prefs) => { await window.__pal.seed(); window.__pal.store.setPreferences(prefs); }, { textScale, visualStyle });
   const exp = await p.evaluate(() => window.__pal.store.getState().data.experiences[0].id);
-  for (const r of ['/', '/diario', '/mapa', '/guia', '/guia?t=acompanhamento', `/diario/experiencia/${exp}`, '/trajetoria', '/trajetoria/oscilacoes', '/trajetoria/regularidade', '/trajetoria/emocoes', '/ajustes/dados', '/ajustes/sobre']) {
+  for (const r of ['/', '/diario', '/mapa', '/guia', '/guia?t=acompanhamento', `/diario/experiencia/${exp}`, '/trajetoria', '/trajetoria/oscilacoes', '/trajetoria/regularidade', '/trajetoria/emocoes', '/trajetoria/releitura', '/ajustes/dados', '/ajustes/sobre']) {
     await p.evaluate((r) => (location.hash = '#' + r), r);
     await p.locator('h1').waitFor({ state: 'attached' });
     await p.waitForTimeout(80);
@@ -100,6 +100,76 @@ for (const [width, textScale, visualStyle] of [[360, 1.4, 'minimal'], [320, 1.4,
   }
 }
 ok('texto grande e tela estreita sem rolagem lateral');
+
+/* 5. Releitura: junta o mês, guarda o que a pessoa escreve e troca de período sem misturar. */
+{
+  const p = await open();
+  await p.evaluate(async () => { await window.__pal.seed(); location.hash = '#/trajetoria'; });
+  await p.getByRole('button', { name: /Reler a semana ou o mês/ }).click();
+  await p.getByRole('button', { name: 'Mês anterior' }).click();
+  const url = await p.evaluate(() => location.hash);
+  const month = /d=(\d{4}-\d{2})/.exec(url)[1];
+  await p.getByText(/registros? de humor em \d+ dias?/).waitFor();
+  await p.locator('.review-days').waitFor();
+  const expected = await p.evaluate((m) => window.__pal.store.getState().data.moodEntries.filter((x) => x.at.startsWith(m)).length, month);
+  await p.getByText(new RegExp(`^${expected} registros? de humor`)).waitFor();
+  await p.getByRole('textbox').fill('Voltar a caminhar cedo.');
+  await shot(p, 'releitura');
+  await p.getByRole('button', { name: 'Semana', exact: true }).click(); // sai antes do salvamento automático
+  assert.equal(await p.getByRole('textbox').inputValue(), '');
+  await p.getByRole('button', { name: 'Mês', exact: true }).click();
+  assert.equal(await p.getByRole('textbox').inputValue(), 'Voltar a caminhar cedo.');
+  const saved = await p.evaluate(() => window.__pal.store.getState().data.reviews);
+  assert.deepEqual(saved.map((r) => [r.kind, r.start, r.text]), [['month', `${month}-01`, 'Voltar a caminhar cedo.']]);
+  while (await p.getByRole('button', { name: 'Próximo mês' }).isEnabled()) await p.getByRole('button', { name: 'Próximo mês' }).click();
+  assert.equal((await p.evaluate(() => location.hash)).slice(-10, -3), await p.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; }));
+  await p.getByRole('button', { name: 'Voltar', exact: true }).click();
+  await p.getByRole('heading', { name: 'Trajetória' }).waitFor();
+  ok('releitura do mês e da semana');
+}
+
+/* 6. Aviso de backup: aparece uma vez, dispensa de verdade e nunca num dia difícil. */
+{
+  const p = await open();
+  await p.evaluate(() => {
+    const s = window.__pal.store;
+    for (let i = 0; i < 12; i++) s.upsert('moodEntries', { at: '2026-01-0' + ((i % 9) + 1) + 'T10:00:00', valence: 0, timePrecision: 'exact', createdAt: '2026-01-05T10:00:00.000Z' });
+  });
+  const nudge = p.locator('.nudge');
+  await nudge.getByText('Seus registros só existem neste aparelho').waitFor();
+  await shot(p, 'aviso');
+  const id = await p.evaluate(() => { const d = new Date(Date.now() - 60000), z = (n) => String(n).padStart(2, '0'); return window.__pal.store.upsert('moodEntries', { at: `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:00`, valence: -2, timePrecision: 'exact' }).id; });
+  await nudge.waitFor({ state: 'detached' });
+  await p.evaluate((id) => window.__pal.store.remove('moodEntries', id), id);
+  await nudge.getByRole('button', { name: 'Agora não' }).click();
+  await nudge.waitFor({ state: 'detached' });
+  await p.evaluate(() => window.__pal.store.flush());
+  await p.reload();
+  await p.getByRole('heading', { level: 1 }).waitFor();
+  assert.equal(await nudge.count(), 0);
+  ok('aviso de backup discreto e dispensável');
+}
+
+/* 7. Lembrete diário: só se pedir; registrar hoje cancela o de hoje; desligar cancela todos. */
+{
+  const p = await open();
+  const daily = () => p.evaluate(() => Object.entries(window.__reminders?.scheduled ?? {}).filter(([k]) => Number(k) >= 2e9).map(([, v]) => v));
+  const waitCount = (f) => p.waitForFunction(f, null, { timeout: 5000 });
+  await p.waitForTimeout(900);
+  assert.equal((await daily()).length, 0);
+  await p.evaluate(() => (location.hash = '#/ajustes'));
+  await p.getByRole('button', { name: /Lembrete diário/ }).click();
+  await p.getByRole('checkbox', { name: /Lembrar uma vez por dia/ }).or(p.getByRole('switch', { name: /Lembrar uma vez por dia/ })).click();
+  await p.locator('input[type=time]').fill('23:59');
+  await shot(p, 'lembrete');
+  await waitCount(() => Object.keys(window.__reminders?.scheduled ?? {}).filter((k) => Number(k) >= 2e9).length === 14);
+  for (const x of await daily()) assert.doesNotMatch(`${x.title} ${x.body}`, /humor|saúde|pensamento|Palimpsesto/i);
+  await p.evaluate(() => { const d = new Date(), z = (n) => String(n).padStart(2, '0'); window.__pal.store.upsert('moodEntries', { at: `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T00:01:00`, valence: 1, timePrecision: 'exact' }); });
+  await waitCount(() => Object.keys(window.__reminders.scheduled).filter((k) => Number(k) >= 2e9).length === 13);
+  await p.evaluate(() => { const s = window.__pal.store; s.setDevice({ dailyReminder: { ...s.getState().device.dailyReminder, enabled: false } }); });
+  await waitCount(() => Object.keys(window.__reminders.scheduled).filter((k) => Number(k) >= 2e9).length === 0);
+  ok('lembrete diário');
+}
 
 /* fim */
 assert.deepEqual(errors, []);

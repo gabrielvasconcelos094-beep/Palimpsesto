@@ -23,7 +23,7 @@
  */
 import { z } from 'zod';
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 /**
  * Remove a assinatura de índice que `looseObject` acrescenta ao tipo, mantendo
@@ -572,6 +572,20 @@ export const PersonSchema = z.looseObject({
 });
 export type Person = Known<z.infer<typeof PersonSchema>>;
 
+/**
+ * O que a pessoa escreveu ao reler uma semana ou um mês (1.19, esquema 7). Um por período;
+ * reescrever um texto já assentado guarda o anterior como camada, como nas respostas do Mapa.
+ */
+export const ReviewSchema = z.looseObject({
+  ...base,
+  kind: z.enum(['week', 'month']),
+  /** Primeiro dia do período (AAAA-MM-DD). */
+  start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  text: z.string().max(20000).default(''),
+  layers: z.array(z.looseObject({ text: z.string(), at: iso })).default([]),
+});
+export type Review = Known<z.infer<typeof ReviewSchema>>;
+
 const lines = z.array(z.string().max(500)).max(30).default([]);
 /** Plano de segurança (modelo Stanley-Brown). Há no máximo um. */
 export const SafetyPlanSchema = z.looseObject({
@@ -679,6 +693,7 @@ export const COLLECTIONS = [
   'medications',
   'hardThoughts',
   'people',
+  'reviews',
 ] as const;
 export type CollectionName = (typeof COLLECTIONS)[number];
 
@@ -704,6 +719,7 @@ export const CollectionSchemas = {
   medications: MedicationSchema,
   hardThoughts: HardThoughtSchema,
   people: PersonSchema,
+  reviews: ReviewSchema,
 } as const;
 
 export type EntityOf<C extends CollectionName> = Known<z.infer<(typeof CollectionSchemas)[C]>>;
@@ -731,6 +747,7 @@ export const AppDataSchema = z.looseObject({
   medications: z.array(MedicationSchema).default([]),
   hardThoughts: z.array(HardThoughtSchema).default([]),
   people: z.array(PersonSchema).default([]),
+  reviews: z.array(ReviewSchema).default([]),
   preferences: PreferencesSchema.default(PreferencesSchema.parse({})),
 });
 export type AppData = Known<z.infer<typeof AppDataSchema>>;
@@ -758,5 +775,13 @@ export const DeviceSettingsSchema = z.looseObject({
   lockedUntil: z.number().default(0),
   /** Registros cujas sugestões "Para este momento" foram dispensadas (só neste aparelho). */
   dismissedSupport: z.array(z.string().max(120)).max(60).default([]),
+  /** Lembrete diário opcional (desligado por padrão; ver domain/nudges.ts). */
+  dailyReminder: z
+    .looseObject({ enabled: z.boolean().default(false), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default('20:00') })
+    .default({ enabled: false, time: '20:00' }),
+  /** Não lembrar de backup antes desta data (AAAA-MM-DD). */
+  backupSnoozedUntil: z.string().nullable().default(null),
+  /** Mês (AAAA-MM) cujo convite para reler foi dispensado. */
+  dismissedReview: z.string().nullable().default(null),
 });
 export type DeviceSettings = Known<z.infer<typeof DeviceSettingsSchema>>;

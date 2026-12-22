@@ -42,17 +42,18 @@ export const MD_SECTIONS = {
   medications: 'Medicamentos',
   discoveries: 'Descobertas',
   map: 'Respostas do Mapa',
+  reviews: 'Releituras de semanas e meses',
   /** Desligados por padrão (privacidade). */
   letters: 'Cartas',
   people: 'Pessoas do Círculo das Relações (com os nomes)',
   thoughts: 'Pensamentos de morte e autolesão',
 } as const;
 export type MdSection = keyof typeof MD_SECTIONS;
-export const MD_DEFAULT_SECTIONS: MdSection[] = ['mood', 'experiences', 'events', 'sleep', 'appointments', 'agenda', 'medications', 'discoveries', 'map'];
+export const MD_DEFAULT_SECTIONS: MdSection[] = ['mood', 'experiences', 'events', 'sleep', 'appointments', 'agenda', 'medications', 'discoveries', 'map', 'reviews'];
 /** Nunca entram sem a pessoa marcar. */
 export const MD_PRIVATE_SECTIONS: MdSection[] = ['letters', 'people', 'thoughts'];
 /** Seções que seguem o período escolhido; as demais (Mapa, descobertas, medicamentos, cartas, pessoas) vão inteiras. */
-export const MD_DATED_SECTIONS: MdSection[] = ['mood', 'experiences', 'events', 'sleep', 'appointments', 'agenda', 'thoughts'];
+export const MD_DATED_SECTIONS: MdSection[] = ['mood', 'experiences', 'events', 'sleep', 'appointments', 'agenda', 'reviews', 'thoughts'];
 
 /* ------------------------------------------------------------------ */
 /* Escape                                                               */
@@ -369,6 +370,16 @@ export function buildMarkdown(data: AppData, o: MarkdownOptions): string {
   }
 
   /* Cartas (opcional) */
+  if (has('reviews')) {
+    const list = data.reviews.filter((r) => r.text.trim() && inRange(r.start, o.from, o.to)).sort((a, b) => a.start.localeCompare(b.start));
+    push(`## ${MD_SECTIONS.reviews}`, '');
+    if (!list.length) push('_Nenhuma releitura no período._', '');
+    for (const r of list) {
+      push(`### ${r.kind === 'month' ? `${MONTHS[Number(r.start.slice(5, 7)) - 1]} de ${r.start.slice(0, 4)}` : `Semana de ${mdDay(r.start)}`}`, '', mdBlock(r.text), '');
+      if (r.layers.length) push(`_Reescrita ${plural(r.layers.length, 'vez', 'vezes')}._`, '');
+    }
+  }
+
   if (has('letters')) {
     const list = [...data.letters].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     push(`## ${MD_SECTIONS.letters}`, '');

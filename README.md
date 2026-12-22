@@ -12,7 +12,7 @@ acompanhamento psicológico ou psiquiátrico.
 
 ## Instalar
 
-O APK pronto está em [`release/Palimpsesto-1.10.0.apk`](release/). No Android:
+O APK pronto está em [`release/Palimpsesto-1.19.0.apk`](release/). No Android:
 copie o arquivo para o aparelho, abra-o e permita "instalar apps desconhecidos" para o
 gerenciador de arquivos quando pedido. Requer Android 7.0 ou superior.
 
@@ -24,13 +24,13 @@ gerenciador de arquivos quando pedido. Requer Android 7.0 ou superior.
 
 | Aba | Conteúdo |
 |---|---|
-| **Hoje** | Busca geral; **widgets** na tela inicial (ver abaixo); registro do humor em um toque; os **últimos 7 dias** num relance (mediana de cada data; dias vazios ficam vazios); registros do dia; cartas que chegaram; situações próximas; uma "camada antiga" para reler; uma pergunta opcional; atalho "Para dias difíceis". |
+| **Hoje** | Busca geral; **widgets** na tela inicial (ver abaixo); registro do humor em um toque; os **últimos 7 dias** num relance (o resultado de cada data; dias vazios ficam vazios); registros do dia; cartas que chegaram; situações próximas; uma "camada antiga" para reler; uma pergunta opcional; um aviso discreto e dispensável quando faz tempo que não há backup; atalho "Para dias difíceis". |
 | **Diário** | Experiências com **registro de pensamentos** (adaptado do RPD); humor (valência −2…+2 com nomes e símbolos personalizáveis, várias emoções, energia, atividades, indicadores opcionais, contexto, anotação), experiências e acontecimentos da linha do tempo — **inclusive retroativos** (agora, hoje, ontem ou outra data; horário exato, período do dia ou sem horário). Linha do tempo, calendário com "registrar neste dia", filtros combináveis e edição completa de registros antigos. |
-| **Mapa** | 10 fichas (identidade, preferências, necessidades, valores, limites, emoções, relações, hábitos, enfrentamento, desejos) com 80 perguntas reflexivas e anotações livres; respostas com histórico em camadas; perguntas e fichas próprias; favoritas. **Descobertas** com grau de confiança (hipótese → recorrente → consolidada), histórico de mudanças e experiências que as sustentam. |
+| **Mapa** | 14 fichas (identidade, preferências, necessidades, valores, limites, emoções, relações, hábitos, enfrentamento, desejos, história de vida, pensamentos e crenças, sofrimento e cuidado, existência e sentido) com 137 perguntas reflexivas e anotações livres; respostas com histórico em camadas; perguntas e fichas próprias; favoritas. **Descobertas** com grau de confiança (hipótese → recorrente → consolidada), histórico de mudanças e experiências que as sustentam. **Círculo das Relações**: quem está mais perto, o que cada relação sustenta e o que pesa, com mudanças ao longo do tempo. |
 | **Guia** | **Minhas emoções** (como cada emoção aparece em você, o que vem junto e um guia pessoal para lidar com ela); **Repertório** (o que faz bem, estratégias, o que desgasta) com avaliações por circunstância; **Situações** (viagem, festa, dia difícil…) que reúnem o que *você* já registrou, com lista de cuidados e registro de como foi; **Cartas** para si, lacradas até uma data. |
 | **Consultas** (no Guia) | Consultas com data, horário e lembrete opcional (texto discreto), preparo (como estive, pauta, perguntas, pedidos) e o que ficou depois; medicamentos em uso e anteriores, com histórico de doses e observações; pauta de assuntos; questionários PHQ-9 e GAD-7 com histórico e mudança relevante; plano de segurança; resumo em PDF para levar à psiquiatria ou à psicologia. Base científica em [docs/PESQUISA.md](docs/PESQUISA.md). |
-| **Trajetória** | Visão geral (distribuição por registro ou por data — toque num nível para ver os registros, **gráfico em linha de humor e energia**, comparação com o período anterior, "O que seus registros mostram") e categorias: dias e horários (com índice médio por dia da semana), evolução com comparação de quaisquer duas semanas, meses ou intervalos e estabilidade e instabilidade das avaliações, sono, calendário com um símbolo por data, emoções, energia, atividades e estratégias, linha do tempo, padrões por contexto e regularidade. Mesmos filtros do Diário. Relatório em PDF. |
-| **Ajustes** | Dois estilos visuais (Editorial minimalista e Editorial orgânico), paleta dos gráficos (do tema, vibrante, aurora, natureza, mar e coral), seis famílias de símbolos da escala, 10 paletas (cada uma clara e escura), editor de temas com prévia e verificação de contraste, tipografia e tamanho do texto, nomes da escala, emoções, indicadores, backup/importação/CSV/PDF, PIN + biometria, tela privada, apagar tudo. |
+| **Trajetória** | Visão geral (distribuição por registro ou por data — toque num nível para ver os registros, **gráfico em linha de humor e energia**, comparação com o período anterior, "O que seus registros mostram") e categorias: dias e horários (com índice médio por dia da semana), evolução com comparação de quaisquer duas semanas, meses ou intervalos e estabilidade e instabilidade das avaliações, sono, calendário com um símbolo por data, emoções, energia, atividades e estratégias, linha do tempo, padrões por contexto e regularidade. **Releitura** da semana ou do mês: o que aconteceu, trechos das suas notas, o que ajudou e o que você percebeu, com um espaço para guardar o que quiser lembrar. Mesmos filtros do Diário. Relatório em PDF. |
+| **Ajustes** | Dois estilos visuais (Editorial minimalista e Editorial orgânico), paleta dos gráficos (do tema, vibrante, aurora, natureza, mar e coral), seis famílias de símbolos da escala, 10 paletas (cada uma clara e escura), editor de temas com prévia e verificação de contraste, tipografia e tamanho do texto, nomes da escala, emoções, indicadores, **lembrete diário** opcional, backup/importação, exportação em Markdown, CSV e PDF, PIN + biometria, tela privada, apagar tudo. |
 
 ## Widgets da tela inicial (Android)
 
@@ -59,7 +59,7 @@ Requisitos: Node 20+; para o APK, JDK 21 e Android SDK (plataforma 36, build-too
 ```bash
 npm install
 npm run dev          # app no navegador (http://localhost:5173), dados no IndexedDB
-npm test             # 257 testes (Vitest)
+npm test             # 277 testes (Vitest)
 npm run typecheck
 npm run lint         # oxlint
 npm run check        # tipos + lint + testes (o mesmo que o CI)
@@ -92,7 +92,7 @@ ou as variáveis `PALIMPSESTO_KEYSTORE`, `PALIMPSESTO_KEYSTORE_PASSWORD`,
 
 Ícones e telas de abertura: `node scripts/icons.mjs` (a partir de `assets/icon.svg`).
 Capturas de tela: `npx vite --port 5179 & node e2e/screens.mjs <tema> <light|dark>`.
-Testes de interface: `node e2e/flows.mjs`, `node e2e/flows2.mjs` e `node e2e/widgets.mjs` e `node e2e/linechart.mjs` (com o servidor na porta 5179).
+Testes de interface: `npx vite --port 5179 &` e `bash e2e/all.sh` (todas as suítes, quatro por vez; `JOBS=2` em máquinas menores).
 Testes nativos dos widgets (precisam de um dispositivo ou emulador):
 `cd android && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest`, instale os dois APKs e rode
 `adb shell am instrument -w -e class app.palimpsesto.WidgetRenderTest app.palimpsesto.test/androidx.test.runner.AndroidJUnitRunner`.

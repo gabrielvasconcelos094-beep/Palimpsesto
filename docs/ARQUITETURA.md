@@ -1021,3 +1021,39 @@ BACKUP_FORMAT §6. Decisões:
 - Fora, de propósito: importar só parte dos registros válidos ou ignorar o checksum — a
   integridade do arquivo continua sendo tudo ou nada.
 
+## 26. Versão 1.19 — segurança dos dados, releitura e lembretes
+
+**Falha de leitura não apaga mais registros.** Antes, um erro ao *ler* o arquivo principal era tratado
+como "não existe": o app abria vazio e a primeira gravação cobria os dados. Agora `StorageAdapter.read`
+só devolve `null` se a chave realmente não existe; qualquer outro erro é tentado três vezes e, se
+persistir, bloqueia gravações (`loadError`) e mostra "Não consegui abrir seus dados agora". Arquivo
+ausente ou corrompido: usa-se `data.prev.json` ou a cópia de segurança válida mais nova, com aviso.
+O mesmo vale para `device.json` (o PIN não some em silêncio). Falha de *gravação* aparece em todas as
+telas com "Tentar de novo". Compartilhamento cancelado não conta como backup feito.
+
+**Releitura** (`domain/review.ts`, `trajectory/Review.tsx`, `/trajetoria/releitura?k=week|month&d=`).
+Junta o que estava espalhado por telas diferentes. Decisões:
+
+- É leitura, não avaliação: sem nota, meta, sequência nem "melhor/pior que o mês passado".
+- Os trechos de notas são espaçados no tempo, não escolhidos pelo humor, e a tela diz isso.
+- Dia sem registro fica vazio, nunca neutro. A frase de abertura só cita o resultado mais comum com
+  3 datas ou mais e sem empate.
+- Pensamentos de morte e autolesão: só a contagem de datas, e só se `showHardThoughts` está ligado.
+- Nomes do Círculo não aparecem (exceto se a própria pessoa os escreveu nas notas).
+- Só o texto escrito é guardado (`reviews`, esquema 7), com camadas como nas respostas do Mapa.
+
+**Avisos do Hoje** (`domain/nudges.ts`, `QuietNudge`): no máximo um por vez, dispensável, nunca depois
+de um registro desagradável nem em dia com pensamento registrado. Backup: 30 dias e 10 registros novos
+desde o último (ou uma semana de uso, se nunca houve); "Agora não" adia 14 dias. Convite para reler: do
+dia 1 ao 7, com 5 datas ou mais no mês anterior.
+
+**Lembrete diário** (Ajustes → Diário): desligado por padrão, texto neutro. Em vez de uma repetição
+infinita, agendam-se 14 avisos avulsos a cada abertura; assim o de hoje sai quando já há registro e tudo
+para sozinho se a pessoa deixa o app de lado. Ids a partir de `DAILY_BASE`, fora da faixa das consultas.
+
+**Desempenho e acessibilidade.** Contexto das linhas do Diário calculado uma vez por lista e primeira
+pintura com 8 dias. Nenhuma tela rola para o lado em 320–393 px, inclusive com texto a 140%.
+`e2e/all.sh` roda todas as suítes em paralelo.
+
+**Não verificado em aparelho:** o código de erro nativo na leitura (`OS-PLUG-FILE-0008`, com conferência
+por `readdir`), a detecção de compartilhamento cancelado e a entrega das notificações diárias.

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronRight, EyeOff, FileText, Lightbulb, Settings2, SlidersHorizontal } from 'lucide-react';
+import { BookOpenText, ChevronRight, EyeOff, FileText, Lightbulb, Settings2, SlidersHorizontal } from 'lucide-react';
 import { navigate } from '../../app/router';
 import { dayKey, plural } from '../../domain/util';
 import { store } from '../../app/store';
@@ -113,6 +113,16 @@ export function Trajectory() {
           <span className="l">experiências</span>
         </div>
       </div>
+      <button className="list-row row-card" onClick={() => navigate('/trajetoria/releitura')}>
+        <span className="ico-tile" aria-hidden>
+          <BookOpenText size={18} strokeWidth={1.8} />
+        </span>
+        <div className="grow">
+          <div className="title">Reler a semana ou o mês</div>
+          <div className="meta">O que aconteceu, nas suas palavras</div>
+        </div>
+        <ChevronRight className="chev" size={18} />
+      </button>
 
       {t.entries.length === 0 ? (
         <div style={{ marginTop: 20 }}>

@@ -7,7 +7,7 @@ import { valenceLabel } from './scales';
 import { fold, isRetroSafe } from './searchUtil';
 import { plural } from './util';
 
-export type SearchKind = 'mood' | 'experience' | 'event' | 'discovery' | 'answer' | 'note' | 'item' | 'letter' | 'situation' | 'emotion';
+export type SearchKind = 'mood' | 'experience' | 'event' | 'discovery' | 'answer' | 'note' | 'item' | 'letter' | 'situation' | 'emotion' | 'review';
 
 export const SEARCH_KIND_LABELS: Record<SearchKind, string> = {
   mood: 'Humor',
@@ -20,6 +20,7 @@ export const SEARCH_KIND_LABELS: Record<SearchKind, string> = {
   letter: 'Cartas',
   situation: 'Situações',
   emotion: 'Emoções',
+  review: 'Releituras',
 };
 
 export interface SearchHit {
@@ -126,6 +127,13 @@ export function searchAll(data: AppData, query: string, opts: SearchOptions = {}
   }
   for (const s of data.situations)
     consider('situation', { id: s.id, title: s.title, snippet: snippet(s.description, words), day: s.date, route: `/guia/situacao/${s.id}` }, [s.title, s.description, ...s.tags, ...s.checklist.map((c) => c.text)]);
+  for (const r of data.reviews)
+    if (r.text.trim())
+      consider(
+        'review',
+        { id: r.id, title: r.kind === 'month' ? `Releitura de ${r.start.slice(5, 7)}/${r.start.slice(0, 4)}` : `Releitura da semana de ${r.start.slice(8)}/${r.start.slice(5, 7)}`, snippet: snippet(r.text, words), day: r.start, route: `/trajetoria/releitura?k=${r.kind}&d=${r.start}` },
+        [r.text, ...r.layers.map((l) => l.text), 'releitura'],
+      );
   for (const e of data.emotions) {
     const n = data.moodEntries.filter((m) => m.emotionIds.includes(e.id)).length;
     consider('emotion', { id: e.id, title: e.label, snippet: `${plural(n, 'registro', 'registros')} de humor com esta emoção`, day: null, route: `/guia/emocao/${e.id}` }, [e.label, e.signals, e.helps, e.worsens]);

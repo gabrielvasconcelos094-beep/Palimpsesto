@@ -1,6 +1,6 @@
 # Formato de backup do Palimpsesto
 
-Versão do formato: **1** · Versão do esquema de dados: **2** (app 1.1.0)
+Versão do formato: **1** · Versão do esquema de dados: **7** (app 1.19.0)
 
 O backup é um arquivo JSON legível, gerado em **Ajustes → Seus dados → Exportar backup**.
 Ele contém *todos* os dados pessoais e as preferências visuais. Configurações específicas
@@ -58,7 +58,7 @@ essa verificação, mas continua validando o esquema.
 - `payload` decifrado é **exatamente** o arquivo simples da seção 1 (texto UTF-8).
 - Senha errada e arquivo adulterado produzem o mesmo erro (GCM não distingue os casos).
 
-## 3. Conteúdo de `data` (esquema 6)
+## 3. Conteúdo de `data` (esquema 7)
 
 Todas as entidades têm `id` (UUID), `createdAt` e `updatedAt` (ISO 8601, instantes em UTC:
 quando o registro foi escrito e alterado). Relações são feitas **por id**, nunca por texto.
@@ -97,6 +97,7 @@ Datas "de calendário" usam `YYYY-MM-DD`.
 | `medications` | Medicamentos (1.8; esquema 4): `name`, `purpose`, `prescriber`, `startDate` (data aproximada — `AAAA-MM-DD`, `AAAA-MM` ou `AAAA` — ou `null` = não se lembra), `endDate` (data aproximada; `null` = em uso, ou parou sem lembrar quando), `endUnknown` (`true` = parou, data desconhecida), `stopReason` (`efeitos`, `sem_efeito`, `melhora`, `troca`, `custo`, `outro`, `nao_lembra`; `null` = não informado), `stopNote` (observações sobre a interrupção), `doses` (histórico: `date` aproximada ou `null`, `dose`, `doseUnknown`, `schedule`, `note`; a primeira é a inicial, a última a atual), `notes` (observações datadas) | — |
 | `hardThoughts` | Pensamentos de morte e autolesão (1.14; esquema 5): `at`, `timePrecision`, `kinds` (ao menos um de `morte`, `nao_existir`, `suicidio`, `como`, `intencao`, `autolesao_vontade`, `autolesao`), `duration` (`instantes`, `menos_1h`, `horas`, `maior_parte` ou `null`), `tags`, `helped`, `note`. Descritivo: sem pontuação nem nível. | — |
 | `people` | Círculo das Relações (1.17; esquema 6): `name`, `group` (`familia`, `parceria`, `amizade`, `trabalho`, `estudos`, `cuidado`, `outro`), textos livres `feel`, `good`, `hard`, `valued`, `difficult`, e `history`: momentos datados `{date, ring, support, strain, note}` — `ring` ∈ `inner`, `middle`, `outer`, `outside`; `support` e `strain` de 0 a 3, separados. Um momento por data; atualizar acrescenta, não apaga. Sem momentos = ainda sem lugar no círculo. | — |
+| `reviews` | Releituras (1.19; esquema 7): `kind` (`week`, `month`), `start` (primeiro dia do período), `text` e `layers` (versões anteriores). Uma por período. Só o que a pessoa escreveu: o resumo da tela é calculado na hora e não é guardado. | — |
 | `assessments` | Questionários respondidos (1.6): `instrument` (`phq9`, `gad7`), `date` (AAAA-MM-DD), `answers` (0–3 por item; 9 no PHQ-9, 7 no GAD-7), `difficulty` (0–3 ou `null`), `note` | — |
 | `agenda` | Assuntos para a consulta (1.6): `text`, `forWhom` (`psiquiatria`, `psicologia`, `ambos`, `outro`), `doneAt` (data em que foi conversado ou `null`), `outcome`, `appointmentId` (consulta em que foi conversado), `dates` (dias relacionados) | — |
 | `safetyPlans` | Plano de segurança (1.6; no máximo um): listas de texto `warningSigns`, `copingAlone`, `distractions`, `helpers`, `professionals`, `safeEnvironment`, `reasons` | — |
@@ -170,6 +171,12 @@ restaurada em *Cópias de segurança* (as cinco mais recentes são mantidas) ou,
   `"sleep"` sai de `enabledIndicators`.
 - Como em toda migração, o arquivo original e uma cópia de segurança são guardados antes.
 - Na importação e na mesclagem, duas noites na mesma data viram uma (fica a alterada por último).
+
+### Migração 6 → 7 (app 1.19.0) — releituras
+
+- Acrescenta a coleção `reviews` vazia. Nada mais muda.
+- Na importação e na mesclagem, duas releituras do mesmo período viram uma: fica o texto mais
+  recente, e o outro é guardado como camada.
 
 ### Migração 5 → 6 (app 1.17.0) — Círculo das Relações
 

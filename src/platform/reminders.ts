@@ -1,11 +1,12 @@
 /**
- * Lembretes de consulta: notificações LOCAIS agendadas no próprio aparelho
- * (AlarmManager), sem internet e sem servidor. Só existem se você pedir, por
- * consulta. O texto é neutro por padrão — a notificação pode aparecer na tela
+ * Lembretes (de consulta e, se a pessoa quiser, um por dia): notificações LOCAIS
+ * agendadas no próprio aparelho (AlarmManager), sem internet e sem servidor. Só
+ * existem se você pedir. O texto é neutro por padrão — a notificação pode aparecer na tela
  * de bloqueio.
  */
 import { Capacitor } from '@capacitor/core';
 import { reminderText, reminderTime } from '../domain/care';
+import { DAILY_BASE } from '../domain/nudges';
 import type { Appointment } from '../domain/schema';
 
 /** Identificador numérico estável a partir do id da consulta. */
@@ -82,19 +83,47 @@ export async function cancelReminder(id: string) {
  * lembrete e CANCELA as que sobraram de consultas que não existem mais (apagar tudo,
  * restaurar ou substituir por um backup, desfazer…). Sem isso, um lembrete de uma
  * consulta apagada ainda tocaria — e mostraria o texto dela na tela de bloqueio.
- * Todas as notificações locais do app são lembretes de consulta.
+ * As do lembrete diário (ids a partir de DAILY_BASE) são cuidadas por `syncDaily`.
  */
 export async function syncAllReminders(list: Appointment[]) {
   const wanted = new Set(list.filter((a) => a.reminderMinutes != null).map((a) => notificationId(a.id)));
   const d = dev();
-  if (d) for (const k of Object.keys(d.scheduled)) if (!wanted.has(Number(k))) delete d.scheduled[Number(k)];
+  if (d) for (const k of Object.keys(d.scheduled)) if (Number(k) < DAILY_BASE && !wanted.has(Number(k))) delete d.scheduled[Number(k)];
   const ln = await plugin();
   if (ln) {
     const pending = (await guarded(ln.getPending()))?.notifications ?? [];
-    const orphans = pending.filter((n) => !wanted.has(n.id)).map((n) => ({ id: n.id }));
+    const orphans = pending.filter((n) => n.id < DAILY_BASE && !wanted.has(n.id)).map((n) => ({ id: n.id }));
     if (orphans.length) await guarded(ln.cancel({ notifications: orphans }));
   }
   for (const a of list) if (a.reminderMinutes != null) await syncReminder(a);
+}
+
+/** Neutro: pode aparecer na tela de bloqueio. */
+export const DAILY_TEXT = { title: 'Um momento para você', body: 'Se quiser, anote como está sendo o dia.' };
+
+/** Troca todos os lembretes diários agendados pelos de `plan` (ver `dailyPlan`); vazio cancela tudo. */
+let dailyQueue: Promise<void> = Promise.resolve();
+/** Uma troca por vez: duas ao mesmo tempo poderiam reagendar o que a outra acabou de cancelar. */
+export function syncDaily(plan: Array<{ id: number; at: Date }>): Promise<void> {
+  dailyQueue = dailyQueue.then(() => applyDaily(plan)).catch(() => undefined);
+  return dailyQueue;
+}
+async function applyDaily(plan: Array<{ id: number; at: Date }>) {
+  const d = dev();
+  if (d) {
+    for (const k of Object.keys(d.scheduled)) if (Number(k) >= DAILY_BASE) delete d.scheduled[Number(k)];
+    for (const p of plan) d.scheduled[p.id] = { at: p.at.toISOString(), ...DAILY_TEXT };
+  }
+  const ln = await plugin();
+  if (!ln) return;
+  const old = ((await guarded(ln.getPending()))?.notifications ?? []).filter((n) => n.id >= DAILY_BASE).map((n) => ({ id: n.id }));
+  if (old.length) await guarded(ln.cancel({ notifications: old }));
+  if (plan.length)
+    await guarded(
+      ln.schedule({
+        notifications: plan.map((p) => ({ id: p.id, ...DAILY_TEXT, schedule: { at: p.at, allowWhileIdle: true }, extra: { daily: true }, smallIcon: 'ic_stat_palimpsesto' })),
+      }),
+    );
 }
 
 /** Chave que muda quando algo que afeta os lembretes muda (para reagendar só quando preciso). */
@@ -105,12 +134,13 @@ export function remindersKey(list: Appointment[]): string {
     .join('\n');
 }
 
-/** Tocar na notificação abre a consulta. */
-export async function onReminderTap(open: (appointmentId: string) => void) {
+/** Tocar na notificação abre a consulta — ou, no lembrete diário, o registro de humor. */
+export async function onReminderTap(open: (appointmentId: string) => void, daily: () => void) {
   const ln = await plugin();
   if (!ln) return;
   await ln.addListener('localNotificationActionPerformed', (e) => {
     const id = e.notification?.extra?.appointmentId;
     if (id) open(String(id));
+    else if (e.notification?.extra?.daily) daily();
   });
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Database, Eye, EyeOff, Heart, Info, Lock, Palette, Pencil, SlidersHorizontal, Tags, Trash2, Type } from 'lucide-react';
+import { BellRing, Database, Eye, EyeOff, Heart, Info, Lock, Palette, Pencil, SlidersHorizontal, Tags, Trash2, Type } from 'lucide-react';
 import { navigate } from '../../app/router';
 import { store, useData, useStoreState } from '../../app/store';
 import { removeWithUndo } from '../../app/undo';
@@ -8,14 +8,16 @@ import { DEFAULT_ENERGY_LABELS, DEFAULT_VALENCE_LABELS, INDICATORS } from '../..
 import { INDICATOR_KEYS } from '../../domain/schema';
 import { APP_VERSION } from '../../data/backup';
 import { findPreset } from '../../theme/presets';
-import { fmtDate, OptCheck, Page, Row, Section, Toggle, useConfirm } from '../../ui/components';
+import { fmtDate, Field, OptCheck, Page, Row, Section, Sheet, Toggle, useConfirm } from '../../ui/components';
 import { EnergyBars, ValenceMark } from '../../ui/pickers';
 import { MoodSymbol, SYMBOL_SETS } from '../../ui/symbols';
 import { valenceLabel as vLabel } from '../../domain/scales';
 import { plural } from '../../domain/util';
+import { DAILY_TEXT, notificationPermission } from '../../platform/reminders';
 
 export function SettingsHome() {
   const st = useStoreState();
+  const [reminder, setReminder] = useState(false);
   const prefs = st.data.preferences;
   const theme = prefs.customThemes.find((t) => t.id === prefs.themeId)?.name ?? findPreset(prefs.themeId)?.name ?? '';
   const icon = (I: typeof Palette) => (
@@ -36,6 +38,7 @@ export function SettingsHome() {
           <Row left={icon(SlidersHorizontal)} title="Escala de humor" meta="Símbolos e nomes das categorias" onClick={() => navigate('/ajustes/escala')} />
           <Row left={icon(Heart)} title="Emoções" meta="Crie, renomeie ou oculte emoções" onClick={() => navigate('/ajustes/emocoes')} />
           <Row left={icon(Tags)} title="Indicadores acompanhados" meta={[...(prefs.trackSleep ? ['Sono'] : []), ...prefs.enabledIndicators.map((k) => INDICATORS[k].label)].join(', ') || 'Nenhum além de valência e energia'} onClick={() => navigate('/ajustes/indicadores')} />
+          <Row left={icon(BellRing)} title="Lembrete diário" meta={st.device.dailyReminder.enabled ? `Perto das ${st.device.dailyReminder.time}` : 'Desligado'} onClick={() => setReminder(true)} />
         </div>
       </Section>
       <Section kicker="Seus dados">
@@ -57,7 +60,53 @@ export function SettingsHome() {
       <p className="xs faint" style={{ textAlign: 'center' }}>
         {st.saveStatus === 'error' ? `Erro ao salvar: ${st.saveError}` : 'Tudo fica guardado apenas neste aparelho.'}
       </p>
+      <DailyReminderSheet open={reminder} onClose={() => setReminder(false)} />
     </Page>
+  );
+}
+
+/** Um lembrete por dia, só se a pessoa pedir: sem sequência, sem cobrança e com texto neutro. */
+function DailyReminderSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const cfg = useStoreState().device.dailyReminder;
+  const [denied, setDenied] = useState(false);
+  const toggle = async (enabled: boolean) => {
+    if (enabled) {
+      const p = await notificationPermission(true);
+      setDenied(p === 'denied');
+      if (p === 'denied') return; // ligado sem permissão seria uma promessa vazia
+    }
+    store.setDevice({ dailyReminder: { ...cfg, enabled } });
+  };
+  return (
+    <Sheet open={open} onClose={onClose} title="Lembrete diário">
+      <div className="stack lg">
+        <div className="list">
+          <Toggle label="Lembrar uma vez por dia" help="Se você já tiver registrado o humor, o daquele dia não toca." checked={cfg.enabled} onChange={(v) => void toggle(v)} />
+        </div>
+        {denied && (
+          <p className="notice small" role="alert">
+            O Android não permitiu notificações. Ative em Configurações → Apps → Palimpsesto → Notificações e tente de novo.
+          </p>
+        )}
+        {cfg.enabled && (
+          <Field label="Horário" help="Aproximado: o Android pode atrasar alguns minutos para poupar bateria.">
+            <input type="time" className="input" value={cfg.time} onChange={(e) => e.target.value && store.setDevice({ dailyReminder: { ...cfg, time: e.target.value } })} />
+          </Field>
+        )}
+        <div className="card soft">
+          <p className="xs muted" style={{ margin: 0 }}>
+            Na notificação aparece
+          </p>
+          <p style={{ margin: '6px 0 0', fontWeight: 600 }}>{DAILY_TEXT.title}</p>
+          <p className="small" style={{ margin: 0 }}>
+            {DAILY_TEXT.body}
+          </p>
+        </div>
+        <p className="small muted" style={{ margin: 0 }}>
+          Nada sobre humor ou saúde na tela de bloqueio. Se você ficar duas semanas sem abrir o app, ele para sozinho — e volta quando você voltar.
+        </p>
+      </div>
+    </Sheet>
   );
 }
 
