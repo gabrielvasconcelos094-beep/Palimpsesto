@@ -65,6 +65,42 @@ const shot = (p, n) => (SHOT ? p.screenshot({ path: `${SHOT}/${n}.png` }) : null
   ok('falha de gravação fica visível e é refeita');
 }
 
+/* 3. Repertório: abrir é ler; editar só ao pedir; Concluir volta à leitura com o que mudou. */
+{
+  const p = await open();
+  const id = await p.evaluate(() => {
+    const id = window.__pal.store.upsert('repertoire', { kind: 'resource', name: 'Caminhar', circumstances: 'Cabeça cheia', tags: ['trabalho'] }).id;
+    location.hash = `#/guia/item/${id}`;
+    return id;
+  });
+  await p.getByRole('heading', { level: 1, name: 'Caminhar' }).waitFor();
+  assert.equal(await p.locator('main textarea, main input').count(), 0);
+  const at = await p.evaluate((id) => window.__pal.store.get('repertoire', id).updatedAt, id);
+  await p.waitForTimeout(700);
+  assert.equal(await p.evaluate((id) => window.__pal.store.get('repertoire', id).updatedAt, id), at, 'ler não altera');
+  await p.getByRole('button', { name: 'Editar', exact: true }).click();
+  await p.getByLabel('Descrição').fill('Vinte minutos bastam');
+  await p.getByRole('button', { name: 'Concluir' }).click();
+  await p.getByText('Vinte minutos bastam').waitFor();
+  assert.equal(await p.locator('main textarea').count(), 0);
+  ok('item do repertório abre em leitura');
+}
+
+/* 4. Texto no maior tamanho, telas estreitas e os dois estilos: nada rola para o lado. */
+for (const [width, textScale, visualStyle] of [[360, 1.4, 'minimal'], [320, 1.4, 'organic'], [393, 1, 'organic']]) {
+  const p = await open({ viewport: { width, height: 740 } });
+  await p.evaluate(async (prefs) => { await window.__pal.seed(); window.__pal.store.setPreferences(prefs); }, { textScale, visualStyle });
+  const exp = await p.evaluate(() => window.__pal.store.getState().data.experiences[0].id);
+  for (const r of ['/', '/diario', '/mapa', '/guia', '/guia?t=acompanhamento', `/diario/experiencia/${exp}`, '/trajetoria', '/trajetoria/oscilacoes', '/trajetoria/regularidade', '/trajetoria/emocoes', '/ajustes/dados', '/ajustes/sobre']) {
+    await p.evaluate((r) => (location.hash = '#' + r), r);
+    await p.locator('h1').waitFor({ state: 'attached' });
+    await p.waitForTimeout(80);
+    const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    assert.ok(over <= 0, `${r} passa ${over}px da largura (${width}px, texto ${textScale}, ${visualStyle})`);
+  }
+}
+ok('texto grande e tela estreita sem rolagem lateral');
+
 /* fim */
 assert.deepEqual(errors, []);
 await browser.close();

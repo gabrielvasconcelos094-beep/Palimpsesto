@@ -5,6 +5,7 @@
 import type { AppData } from './schema';
 import { valenceLabel } from './scales';
 import { fold, isRetroSafe } from './searchUtil';
+import { plural } from './util';
 
 export type SearchKind = 'mood' | 'experience' | 'event' | 'discovery' | 'answer' | 'note' | 'item' | 'letter' | 'situation' | 'emotion';
 
@@ -127,7 +128,7 @@ export function searchAll(data: AppData, query: string, opts: SearchOptions = {}
     consider('situation', { id: s.id, title: s.title, snippet: snippet(s.description, words), day: s.date, route: `/guia/situacao/${s.id}` }, [s.title, s.description, ...s.tags, ...s.checklist.map((c) => c.text)]);
   for (const e of data.emotions) {
     const n = data.moodEntries.filter((m) => m.emotionIds.includes(e.id)).length;
-    consider('emotion', { id: e.id, title: e.label, snippet: `${n} registro(s) de humor com esta emoção`, day: null, route: `/guia/emocao/${e.id}` }, [e.label, e.signals, e.helps, e.worsens]);
+    consider('emotion', { id: e.id, title: e.label, snippet: `${plural(n, 'registro', 'registros')} de humor com esta emoção`, day: null, route: `/guia/emocao/${e.id}` }, [e.label, e.signals, e.helps, e.worsens]);
   }
   return hits.sort((a, b) => b.score - a.score).slice(0, opts.limit ?? 200);
 }

@@ -16,7 +16,7 @@ import { outcomeCounts } from './analytics';
 import { strategyGroups } from './insights';
 import type { AppData, MoodEntry, RepertoireItem } from './schema';
 import { stems } from './situations';
-import { dayKey, fold, tagsOverlap } from './util';
+import { dayKey, fold, tagsOverlap, plural } from './util';
 
 export type SupportKind = 'item' | 'emotion' | 'situation' | 'discovery' | 'letter' | 'pattern';
 
@@ -80,7 +80,7 @@ export function supportFor(data: AppData, entry: MoodEntry): Suggestion[] {
     const detail = it.circumstances.trim() || it.description.trim();
     const what = `${KIND_TEXT[it.kind]}${detail ? ` — ${lowerFirst(clip(detail, 120))}` : ''}.`;
     const why = helped
-      ? `Ajudou ao menos em parte ${helped} de ${evaluated} vez(es) em que você avaliou com ${quote(tagsOverlap(ctxUses.flatMap((u) => u.tags), ctx).slice(0, 2))}.`
+      ? `Ajudou ao menos em parte ${helped} de ${plural(evaluated, 'vez', 'vezes')} em que você avaliou com ${quote(tagsOverlap(ctxUses.flatMap((u) => u.tags), ctx).slice(0, 2))}.`
       : tagHit.length
         ? `Você o associou a ${quote(tagHit)}.`
         : `O que você escreveu sobre ele menciona ${quote(ctx.filter((t) => inText(t, [it.name, it.circumstances, it.description].join(' '))).slice(0, 2))}.`;

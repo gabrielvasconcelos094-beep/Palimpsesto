@@ -16,6 +16,8 @@ export function Page(props: {
   children: ReactNode;
   noNav?: boolean;
   kicker?: ReactNode;
+  /** Telas sem título visível (o nome é o próprio campo): o que o leitor de tela anuncia. */
+  heading?: string;
 }) {
   const showTop = props.back || props.actions;
   return (
@@ -31,6 +33,7 @@ export function Page(props: {
           {props.actions}
         </div>
       )}
+      {!props.title && props.heading && <h1 className="sr-only">{props.heading}</h1>}
       {props.title && (
         <header className="page-head">
           <Decor seed={props.ghost ?? String(props.title)} />

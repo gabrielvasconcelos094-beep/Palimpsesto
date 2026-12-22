@@ -29,7 +29,7 @@ export function ValencePicker({ value, onChange }: { value: number | null; onCha
   return (
     <div className="vscale" role="radiogroup" aria-label="Como você está se sentindo">
       {[...VALENCE_VALUES].reverse().map((v) => (
-        <button key={v} role="radio" aria-checked={value === v} aria-pressed={value === v} onClick={() => onChange(v)}>
+        <button key={v} role="radio" aria-checked={value === v} onClick={() => onChange(v)}>
           <ValenceMark v={v} size={24} />
           <span>{valenceLabel(v, labels)}</span>
         </button>
@@ -62,7 +62,7 @@ export function EnergyPicker({ value, onChange }: { value: number | null; onChan
   return (
     <div className="scale" role="radiogroup" aria-label="Nível de energia">
       {[1, 2, 3, 4, 5].map((e) => (
-        <button key={e} role="radio" aria-checked={value === e} aria-pressed={value === e} onClick={() => onChange(value === e ? null : e)}>
+        <button key={e} role="radio" aria-checked={value === e} onClick={() => onChange(value === e ? null : e)}>
           <EnergyBars e={e} size={20} />
           <span>{energyLabel(e, labels)}</span>
         </button>
@@ -85,7 +85,7 @@ export function LevelPicker({
   return (
     <div className="scale compact" role="radiogroup" aria-label={label}>
       {levels.map((l, i) => (
-        <button key={l} role="radio" aria-checked={value === i + 1} aria-pressed={value === i + 1} onClick={() => onChange(value === i + 1 ? undefined : i + 1)}>
+        <button key={l} role="radio" aria-checked={value === i + 1} onClick={() => onChange(value === i + 1 ? undefined : i + 1)}>
           <span>{l}</span>
         </button>
       ))}

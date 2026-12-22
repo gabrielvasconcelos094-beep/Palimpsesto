@@ -7,6 +7,7 @@ import { StackRows } from '../charts';
 import { MOOD_COLORS } from '../Trajectory';
 import { useTrajectory } from '../useTrajectory';
 import { pct, Insufficient, Note } from './shared';
+import { plural } from '../../../domain/util';
 
 /* ------------------------------------------------------------------------ */
 /* Contextos: o que foi relatado (descritivo) e associações testadas          */
@@ -20,7 +21,7 @@ export function ContextsBody() {
   const row = (r: (typeof sum.rows)[number], dim = false) => ({
     label: r.tag,
     counts: [...r.valence],
-    note: `${r.records} reg. · ${r.dates} data(s)${r.emotions.length ? ` · ${r.emotions.map((e) => `${(emo.get(e.id) ?? '?').toLowerCase()} ${pct(e.share)}`).join(', ')}` : ''}`,
+    note: `${r.records} reg. · ${plural(r.dates, 'data', 'datas')}${r.emotions.length ? ` · ${r.emotions.map((e) => `${(emo.get(e.id) ?? '?').toLowerCase()} ${pct(e.share)}`).join(', ')}` : ''}`,
     dim,
   });
   return (

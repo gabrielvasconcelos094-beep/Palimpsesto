@@ -51,9 +51,8 @@ function WeekStrip({ now }: { now: Date }) {
           const name = `${WEEKDAYS[d.getDay()]}, ${d.getDate()}`;
           const v = p?.mood != null ? p.mood - 3 : null;
           return (
+            <div key={key} role="listitem">
             <button
-              key={key}
-              role="listitem"
               className={`week-day${i === 6 ? ' today' : ''}`}
               disabled={!p && !th}
               aria-label={`${p ? `${name}: ${valenceLabel(v!, labels)}${p.records > 1 ? ` (resultado de ${p.records} registros)` : ''}` : `${name}: sem registro de humor`}${th ? '; registro de pensamentos de morte ou de se machucar' : ''}`}
@@ -63,6 +62,7 @@ function WeekStrip({ now }: { now: Date }) {
               {v != null ? <ValenceMark v={v} size={26} /> : <span className="week-empty" aria-hidden />}
               {th && <span className="week-thought" aria-hidden />}
             </button>
+            </div>
           );
         })}
       </div>
@@ -158,7 +158,7 @@ export function Today() {
             <button
               key={v}
               className="icon-btn"
-              style={{ width: 52, height: 52 }}
+              style={{ width: 'min(52px, 18%)', minWidth: 0, height: 52 }}
               aria-label={valenceLabel(v, labels)}
               onClick={() => setSheet({ open: true, valence: v, id: null })}
             >

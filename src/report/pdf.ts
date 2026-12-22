@@ -27,7 +27,7 @@ import { INSTRUMENTS, type Appointment } from '../domain/schema';
 import { THOUGHT_DURATION_LABELS, THOUGHT_LABELS } from '../domain/thoughts';
 import { activeMeds, agendaFor, apptTitle, currentDose, doseLabel, lastGender, medChanges, pastMeds, REQUEST_LABELS, stopText, periodLabel, whoLabel } from '../domain/care';
 import { activityStats, dayPartStats, shareBy, weekdayHighlight, weekdayStats, WEEKDAYS_FULL } from '../domain/insights';
-import { dayKey as dayStr } from '../domain/util';
+import { dayKey as dayStr, plural } from '../domain/util';
 import { changes, recordSeries, segments, timeTicks } from '../domain/series';
 
 import { type ReportSection } from './sections';
@@ -149,7 +149,7 @@ export function buildReport(
   if (sections.includes('summary')) {
     heading('Resumo do período');
     const days = new Set(entries.map((e) => e.at.slice(0, 10))).size;
-    text(`Registros de humor: ${entries.length}, em ${days} dia(s).`);
+    text(`Registros de humor: ${entries.length}, em ${plural(days, 'dia', 'dias')}.`);
     text(`Experiências registradas: ${exps.length}.`);
     text(`Descobertas ativas: ${data.discoveries.filter((d) => d.status === 'active').length}.`);
     const uses = data.uses.filter((u) => inPeriod(u.at, period));
@@ -231,7 +231,7 @@ export function buildReport(
     if (!list.length) text('Nenhum registro no período.', { size: 9.5 });
     else {
       const dates = new Set(list.map((x) => x.at.slice(0, 10))).size;
-      text(`${list.length} registro(s) em ${dates} data(s).`, { size: 9.5, gap: 1 });
+      text(`${plural(list.length, 'registro', 'registros')} em ${plural(dates, 'data', 'datas')}.`, { size: 9.5, gap: 1 });
       for (const x of list.slice(-30)) {
         const extra = [x.duration ? THOUGHT_DURATION_LABELS[x.duration].toLowerCase() : '', x.tags.length ? `contexto: ${x.tags.join(', ')}` : '', x.helped.trim() ? `ajudou: ${x.helped.trim().slice(0, 200)}` : '']
           .filter(Boolean)
@@ -258,7 +258,7 @@ export function buildReport(
         }
         if (h.length >= 2) {
           const d = score(h[h.length - 1]) - score(h[h.length - 2]);
-          text(`Última mudança: ${d > 0 ? '+' : ''}${d} ponto(s) (diferença considerada clinicamente relevante: ${def.minChange} ou mais).`, { size: 8.5, color: soft, gap: 2.5 });
+          text(`Última mudança: ${d > 0 ? '+' : ''}${plural(d, 'ponto', 'pontos')} (diferença considerada clinicamente relevante: ${def.minChange} ou mais).`, { size: 8.5, color: soft, gap: 2.5 });
         } else y += 2;
       }
     }
@@ -398,7 +398,7 @@ export function buildReport(
       y += 4;
     }
     const cm = changes(pts, 'mood');
-    if (cm.total) text(`Entre pontos consecutivos (sem lacuna), o humor subiu ${cm.up} vez(es), desceu ${cm.down} e ficou igual ${cm.same}.`, { size: 8.5, color: soft, gap: 3 });
+    if (cm.total) text(`Entre pontos consecutivos (sem lacuna), o humor subiu ${plural(cm.up, 'vez', 'vezes')}, desceu ${cm.down} e ficou igual ${cm.same}.`, { size: 8.5, color: soft, gap: 3 });
   }
 
   if (sections.includes('energy') && entries.length) {
@@ -445,7 +445,7 @@ export function buildReport(
       const fx = s.factors.slice(0, 6).map((f) => `${SLEEP_FACTOR_LABELS[f.factor].toLowerCase()}: ${f.nights}${f.badWith != null ? ` (${Math.round(f.badWith * 100)}% ruins; sem: ${Math.round(f.badWithout! * 100)}%; ${f.clear ? 'diferença clara' : 'sem diferença clara'})` : ''}`);
       if (fx.length) text(`O que pode ter atrapalhado (noites): ${fx.join('; ')}.`, { size: 9.5 });
       const tr = (['onset', 'awakenings', 'early', 'nightmares'] as const).filter((k) => s.troubles[k]).map((k) => `${SLEEP_TROUBLE_LABELS[k].toLowerCase()}: ${s.troubles[k]}`);
-      if (tr.length) text(`Dificuldades: ${tr.join('; ')} noite(s).`, { size: 9.5 });
+      if (tr.length) text(`Dificuldades (noites): ${tr.join('; ')}.`, { size: 9.5 });
       if (s.comparable) text(`Índice de humor após noites < 6 h: ${fmtIndex(s.short.index)} (${s.short.dates} datas); após 7 h ou mais: ${fmtIndex(s.enough.index)} (${s.enough.dates} datas). ${s.shortClear ? 'Diferença clara (teste de permutação).' : 'Sem diferença clara: pode ser acaso.'}`, { size: 9 });
       if (s.qualityComparable) text(`Índice de humor após noites ruins: ${fmtIndex(s.bad.index)} (${s.bad.dates} datas); após noites boas: ${fmtIndex(s.good.index)} (${s.good.dates} datas). ${s.qualityClear ? 'Diferença clara (teste de permutação).' : 'Sem diferença clara: pode ser acaso.'}`, { size: 9 });
       text('Associações descritivas, não causa.', { size: 8.5, color: soft, gap: 2 });
@@ -465,7 +465,7 @@ export function buildReport(
         if (e.description) text(e.description.slice(0, 500), { size: 9.5, gap: 0.6 });
         if (during.length) {
           const c = valenceCounts(during);
-          text(`${during.length} registro(s) de humor no período: ${c.map((n, i) => (n ? `${vLabels[i]} ${n}` : '')).filter(Boolean).join(', ')}.`, { size: 8.5, color: soft, gap: 2.5 });
+          text(`${plural(during.length, 'registro', 'registros')} de humor no período: ${c.map((n, i) => (n ? `${vLabels[i]} ${n}` : '')).filter(Boolean).join(', ')}.`, { size: 8.5, color: soft, gap: 2.5 });
         } else y += 2;
       }
     }
@@ -479,7 +479,7 @@ export function buildReport(
     for (const d of [1, 2, 3, 4, 5, 6, 0]) {
       const s = ws[d];
       text(
-        `${WEEKDAYS_FULL[d]}: ${s.records ? `índice ${fmtIndex(wi.days[d].index)} · ${Math.round(shareBy(s.entries, (m) => m.valence >= 1, 'day') * 100)}% agradáveis` : 'sem registros'} (${s.records} registro(s), ${s.dates} data(s))${s.dates < 3 && s.records ? ' - poucos dados' : ''}`,
+        `${WEEKDAYS_FULL[d]}: ${s.records ? `índice ${fmtIndex(wi.days[d].index)} · ${Math.round(shareBy(s.entries, (m) => m.valence >= 1, 'day') * 100)}% agradáveis` : 'sem registros'} (${plural(s.records, 'registro', 'registros')}, ${plural(s.dates, 'data', 'datas')})${s.dates < 3 && s.records ? ' - poucos dados' : ''}`,
         { size: 9.5, gap: 0.5 },
       );
     }
@@ -488,8 +488,8 @@ export function buildReport(
     text(wi.highest && wi.lowest ? `Índice mais alto: ${WEEKDAYS_FULL[wi.highest.wd]}; mais baixo: ${WEEKDAYS_FULL[wi.lowest.wd]} (diferença improvável por acaso, teste de permutação).` : wi.reason ?? '', { size: 9, gap: 1 });
     text(best.ok ? `Nos registros disponíveis, ${best.h.label} apresentou a maior proporção de avaliações agradáveis (${Math.round(best.h.share * 100)}%). Isso descreve os dados, não estabelece um melhor dia.` : best.reason, { size: 9, gap: 3 });
     const parts = dayPartStats(entries);
-    for (const p of parts.parts) if (p.records) text(`${p.label}: ${p.records} registro(s), ${Math.round((p.entries.filter((m) => m.valence >= 1).length / p.records) * 100)}% agradáveis`, { size: 9.5, gap: 0.5 });
-    if (parts.untimed) text(`${parts.untimed} registro(s) sem horário não entram nos períodos do dia.`, { size: 8.5, color: soft });
+    for (const p of parts.parts) if (p.records) text(`${p.label}: ${plural(p.records, 'registro', 'registros')}, ${Math.round((p.entries.filter((m) => m.valence >= 1).length / p.records) * 100)}% agradáveis`, { size: 9.5, gap: 0.5 });
+    if (parts.untimed) text(`${plural(parts.untimed, 'registro', 'registros')} sem horário não entram nos períodos do dia.`, { size: 8.5, color: soft });
   }
 
   if (sections.includes('activities')) {
@@ -499,7 +499,7 @@ export function buildReport(
       text('Proporção de registros agradáveis com cada atividade e nos demais registros. Associação, não efeito.', { size: 8.5, color: soft });
       for (const a of acts.slice(0, 15))
         text(
-          `${data.repertoire.find((i) => i.id === a.itemId)!.name}: ${a.records} registro(s) em ${a.dates} data(s) - ${Math.round(a.pleasantShare * 100)}% agradáveis (demais: ${Math.round(a.othersPleasantShare * 100)}%)${a.records < 5 ? ' - poucos dados' : ''}`,
+          `${data.repertoire.find((i) => i.id === a.itemId)!.name}: ${plural(a.records, 'registro', 'registros')} em ${plural(a.dates, 'data', 'datas')} - ${Math.round(a.pleasantShare * 100)}% agradáveis (demais: ${Math.round(a.othersPleasantShare * 100)}%)${a.records < 5 ? ' - poucos dados' : ''}`,
           { size: 9.5, gap: 0.6 },
         );
     }

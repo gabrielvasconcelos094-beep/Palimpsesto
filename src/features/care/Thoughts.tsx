@@ -24,7 +24,7 @@ import { agendaFor, upcoming, whoWithArticle } from '../../domain/care';
 import type { Appointment } from '../../domain/schema';
 import { RecordMeta } from '../journal/MoodSheet';
 import { ThoughtListRow } from './ThoughtListRow';
-import { dayKey } from '../../domain/util';
+import { dayKey, plural } from '../../domain/util';
 import { AutoText, Field, fmtDate, MONTHS, Page, Section, Toggle, useConfirm } from '../../ui/components';
 import { ContextPicker, TagList, ValenceMark } from '../../ui/pickers';
 import { nowWhen, WhenPicker, type When } from '../../ui/WhenPicker';
@@ -128,7 +128,7 @@ function ThoughtsHome() {
 }
 
 function WeeksChart({ weeks }: { weeks: ReturnType<typeof weeklyDays> }) {
-  const label = weeks.map((w) => `semana de ${fmtDate(w.start, { short: true })}: ${w.thoughtDays} data(s) com pensamentos, ${w.selfHarmDays} com autolesão`).join('; ');
+  const label = weeks.map((w) => `semana de ${fmtDate(w.start, { short: true })}: ${plural(w.thoughtDays, 'data', 'datas')} com pensamentos, ${w.selfHarmDays} com autolesão`).join('; ');
   return (
     <div className="card tight">
       <div role="img" aria-label={label} style={{ display: 'grid', gridTemplateColumns: `repeat(${weeks.length}, 1fr)`, gap: 4, alignItems: 'end', height: 96 }}>

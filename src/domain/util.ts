@@ -134,3 +134,8 @@ export function seededRandom(seed: string): () => number {
     return (h >>> 0) / 4294967296;
   };
 }
+
+/** Só a palavra, para quando o número já está escrito à parte. */
+export const word = (n: number, one: string, many: string) => (Math.abs(n) === 1 ? one : many);
+/** "1 registro", "2 registros". */
+export const plural = (n: number, one: string, many: string) => `${n} ${word(n, one, many)}`;

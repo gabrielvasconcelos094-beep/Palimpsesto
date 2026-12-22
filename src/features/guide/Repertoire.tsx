@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Feather, Plus, Trash2 } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { Feather, Pencil, Plus, Trash2 } from 'lucide-react';
 import { goBack, navigate, setQuery, useRoute } from '../../app/router';
 import { store, useData } from '../../app/store';
 import { removeWithUndo } from '../../app/undo';
@@ -8,7 +8,7 @@ import { outcomeCounts, outcomesByContext } from '../../domain/analytics';
 import { FREQUENCY_LABELS, KIND_LABELS, OUTCOME_LABELS, OUTCOME_ORDER } from '../../domain/scales';
 import type { Outcome, RepertoireItem, RepertoireKind, StrategyUse } from '../../domain/schema';
 import { ACTIVITY_CATEGORIES, CONTEXT_AREAS, CONTEXT_SUGGESTIONS, DRAIN_CATEGORIES, RESOURCE_CATEGORIES, STRATEGY_CATEGORIES } from '../../domain/seed';
-import { fold } from '../../domain/util';
+import { fold, plural, word } from '../../domain/util';
 import { AutoText, Empty, Field, fmtDate, Page, Section, Segmented, Sheet, Toggle, useConfirm } from '../../ui/components';
 import { nowWhen, WhenPicker, type When } from '../../ui/WhenPicker';
 import { valenceCounts } from '../../domain/analytics';
@@ -133,14 +133,14 @@ export function RepertoireTab() {
               )}
               {moodCount(i.id) > 0 && (
                 <p className="xs faint" style={{ margin: '6px 0 0' }}>
-                  Em {moodCount(i.id)} registro(s) de humor
+                  Em {plural(moodCount(i.id), 'registro', 'registros')} de humor
                 </p>
               )}
               {uses.length > 0 && (
                 <div style={{ marginTop: 10 }}>
                   <OutcomeBar counts={counts} />
                   <p className="xs faint" style={{ margin: '6px 0 0' }}>
-                    {uses.length} uso(s){ctx ? ` em “${ctx}”` : ''} · funcionou ao menos em parte em {counts.worked + counts.partial}
+                    {plural(uses.length, 'uso', 'usos')}{ctx ? ` em “${ctx}”` : ''} · funcionou ao menos em parte em {counts.worked + counts.partial}
                   </p>
                 </div>
               )}
@@ -210,14 +210,25 @@ function ItemEditor() {
   const uses = itemId ? data.uses.filter((u) => u.itemId === itemId).sort((a, b) => b.at.localeCompare(a.at)) : [];
   const byCtx = outcomesByContext(uses);
   const isDrain = draft.kind === 'drain';
+  // Como nos outros registros: abrir é ler; os campos só aparecem ao pedir para editar.
+  const [editing, setEditing] = useState(!existing);
+  const startedNew = useRef(!existing);
 
   return (
     <Page
       back={`/guia?t=repertorio&k=${draft.kind}`}
       noNav
       kicker={KIND_LABELS[draft.kind].singular}
+      title={editing ? undefined : draft.name}
+      heading={itemId ? `Editar ${draft.name}` : KIND_LABELS[draft.kind].singular}
       actions={
         itemId && (
+          <>
+          {!editing && (
+            <button className="btn ghost sm" onClick={() => setEditing(true)}>
+              <Pencil size={15} /> Editar
+            </button>
+          )}
           <button
             className="icon-btn"
             aria-label="Excluir"
@@ -226,7 +237,7 @@ function ItemEditor() {
               if (
                 await ask({
                   title: `Excluir “${draft.name}”?`,
-                  body: uses.length ? `Os ${uses.length} uso(s) e avaliações registrados também serão excluídos.` : 'O item será excluído.',
+                  body: uses.length ? `${uses.length === 1 ? 'O uso registrado também será excluído' : `Os ${uses.length} usos registrados também serão excluídos`}.` : 'O item será excluído.',
                   confirm: 'Excluir',
                   danger: true,
                 })
@@ -239,10 +250,13 @@ function ItemEditor() {
           >
             <Trash2 size={20} />
           </button>
+          </>
         )
       }
     >
       <div className="stack lg" style={{ marginTop: 8 }}>
+        {!editing && <ItemView item={draft} onEdit={() => setEditing(true)} />}
+        {editing && <>
         <Field label="Nome">
           <input
             className="input"
@@ -313,6 +327,8 @@ function ItemEditor() {
           <TagInput value={draft.tags} onChange={(tags) => set({ tags })} suggestions={[...CONTEXT_AREAS, ...CONTEXT_SUGGESTIONS]} />
         </Field>
 
+        </>}
+
         {itemId && <ItemInMoods itemId={itemId} />}
 
         {!isDrain && itemId && (
@@ -330,7 +346,7 @@ function ItemEditor() {
                       <div key={g.tag}>
                         <div className="row between small">
                           <span>{g.tag}</span>
-                          <span className="faint xs">{g.n} uso(s)</span>
+                          <span className="faint xs">{plural(g.n, 'uso', 'usos')}</span>
                         </div>
                         <div style={{ marginTop: 4 }}>
                           <OutcomeBar counts={g.counts} />
@@ -368,20 +384,69 @@ function ItemEditor() {
             )}
           </Section>
         )}
-        <button
-          className="btn primary block"
-          disabled={!draft.name.trim()}
-          onClick={() => {
-            auto.saveNow();
-            goBack(`/guia?t=repertorio&k=${draft.kind}`);
-          }}
-        >
-          Concluir
-        </button>
+        {editing && (
+          <button
+            className="btn primary block"
+            disabled={!draft.name.trim()}
+            onClick={() => {
+              auto.saveNow();
+              if (startedNew.current) return goBack(`/guia?t=repertorio&k=${draft.kind}`);
+              setEditing(false);
+              window.scrollTo(0, 0);
+            }}
+          >
+            Concluir
+          </button>
+        )}
       </div>
       {itemId && <UseSheet open={useSheet.open} use={useSheet.use} itemId={itemId} onClose={() => setUseSheet({ open: false, use: null })} />}
       {node}
     </Page>
+  );
+}
+
+/** Releitura de um item: só o que foi escrito. */
+function ItemView({ item, onEdit }: { item: Draft; onEdit: () => void }) {
+  const isDrain = item.kind === 'drain';
+  const rows = (
+    [
+      ['Categoria', item.category],
+      ['Descrição', item.description],
+      [isDrain ? 'Quando costuma aparecer' : 'Quando costuma ajudar', item.circumstances],
+      [isDrain ? 'Que efeito tem em você' : 'Que efeito costuma produzir', item.effect],
+      [isDrain ? 'Com que frequência pesa' : 'Com que frequência funciona', item.perceivedFrequency ? FREQUENCY_LABELS[item.perceivedFrequency - 1] : ''],
+      ['Intenção', isDrain && item.wantToChange ? 'Gostaria de modificar isso' : ''],
+      ['Observações pessoais', item.notes],
+    ] as Array<[string, string]>
+  ).filter(([, v]) => v.trim());
+  if (!rows.length && !item.tags.length)
+    return (
+      <div className="card soft">
+        <p className="small muted" style={{ margin: 0 }}>
+          Só o nome, por enquanto. Quando e como isso {isDrain ? 'pesa' : 'ajuda'} faz o app lembrar dele na hora certa.
+        </p>
+        <button className="btn ghost sm" style={{ paddingLeft: 0 }} onClick={onEdit}>
+          Completar
+        </button>
+      </div>
+    );
+  return (
+    <dl className="view-fields">
+      {rows.map(([k, v]) => (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd style={{ whiteSpace: 'pre-wrap' }}>{v}</dd>
+        </div>
+      ))}
+      {item.tags.length > 0 && (
+        <div>
+          <dt>Contextos</dt>
+          <dd>
+            <TagList tags={item.tags} />
+          </dd>
+        </div>
+      )}
+    </dl>
   );
 }
 
@@ -408,7 +473,6 @@ function UseForm(props: { onClose: () => void; itemId: string; use: StrategyUse 
               role="radio"
               aria-checked={outcome === o}
               className="chip"
-              aria-pressed={outcome === o}
               onClick={() => setOutcome(o)}
               style={{ justifyContent: 'flex-start' }}
             >
@@ -469,7 +533,7 @@ function ItemInMoods({ itemId }: { itemId: string }) {
     <Section kicker="Nos seus registros de humor">
       <div className="card tight stack" style={{ gap: 10 }}>
         <p className="small" style={{ margin: 0 }}>
-          Aparece em <strong>{n}</strong> registro(s), em {new Set(withIt.map((m) => m.at.slice(0, 10))).size} data(s). Último: {fmtDate(last.at.slice(0, 10))}.
+          Aparece em <strong>{n}</strong> {word(n, 'registro', 'registros')}, em {plural(new Set(withIt.map((m) => m.at.slice(0, 10))).size, 'data', 'datas')}. Último: {fmtDate(last.at.slice(0, 10))}.
         </p>
         {[['Com esta atividade', c, n], ['Todos os registros', all, N]].map(([label, counts, total]) => (
           <div key={label as string}>

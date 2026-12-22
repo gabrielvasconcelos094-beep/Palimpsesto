@@ -17,7 +17,7 @@
  */
 import { ALPHA, benjaminiHochberg, fisherExactP, permutationRange } from './stats';
 import type { AppData, MoodEntry, StrategyUse } from './schema';
-import { addDays, dayKey } from './util';
+import { addDays, dayKey, plural, word } from './util';
 import { outcomeCounts } from './analytics';
 
 export type Counts5 = [number, number, number, number, number];
@@ -430,7 +430,7 @@ export function buildInsights(data: AppData, entries: MoodEntry[], uses: Strateg
     out.push({
       id: `wd-pleasant|${best.h.key}`,
       text: `Nos registros disponíveis, ${best.h.label} teve a maior proporção de avaliações agradáveis (${pct(best.h.share)}, contra ${pct(best.h.runnerUpShare!)} em ${best.h.runnerUpLabel}).`,
-      basis: `${best.h.records} registro(s) em ${best.h.dates} data(s) nesse dia da semana; cada data pesa o mesmo. Descreve os dados, não estabelece um “melhor dia”.`,
+      basis: `${plural(best.h.records, 'registro', 'registros')} em ${plural(best.h.dates, 'data', 'datas')} nesse dia da semana; cada data pesa o mesmo. Descreve os dados, não estabelece um “melhor dia”.`,
       hypothesis: `Talvez ${best.h.label} costume ser um dia mais leve para mim.`,
     });
 
@@ -440,7 +440,7 @@ export function buildInsights(data: AppData, entries: MoodEntry[], uses: Strateg
     out.push({
       id: `wd-lowenergy|${low.h.key}`,
       text: `${low.h.label.replace(/^./, (c) => c.toUpperCase())} concentrou a maior proporção de registros de baixa energia (${pct(low.h.share)}).`,
-      basis: `${low.h.records} registro(s) com energia em ${low.h.dates} data(s); cada data pesa o mesmo.`,
+      basis: `${plural(low.h.records, 'registro', 'registros')} com energia em ${plural(low.h.dates, 'data', 'datas')}; cada data pesa o mesmo.`,
       hypothesis: `Minha energia costuma estar mais baixa às ${low.h.label}s.`,
     });
 
@@ -450,7 +450,7 @@ export function buildInsights(data: AppData, entries: MoodEntry[], uses: Strateg
       out.push({
         id: `act-pleasant|${a.itemId}`,
         text: `“${name}” apareceu com frequência nos seus registros agradáveis: ${pct(a.pleasantShare)} dos registros com ela foram agradáveis, contra ${pct(a.othersPleasantShare)} nos demais.`,
-        basis: `${a.records} registro(s) com a atividade em ${a.dates} data(s), comparados a ${a.othersRecords} sem ela. É uma associação, não um efeito comprovado.`,
+        basis: `${plural(a.records, 'registro', 'registros')} com a atividade em ${plural(a.dates, 'data', 'datas')}, comparados a ${a.othersRecords} sem ela. É uma associação, não um efeito comprovado.`,
         hypothesis: `${name} costuma estar presente em momentos agradáveis para mim.`,
       });
     }
@@ -485,8 +485,8 @@ export function buildInsights(data: AppData, entries: MoodEntry[], uses: Strateg
     const b = emo.get(pair.b) ?? '?';
     out.push({
       id: `pair-unpleasant|${pair.a}|${pair.b}`,
-      text: `Nos registros desagradáveis, ${a} e ${b} apareceram juntas ${pair.together} vez(es) — em ${pct(pair.together / pair.either)} dos registros em que alguma das duas apareceu.`,
-      basis: `${unpleasant.length} registro(s) desagradável(is) considerados.`,
+      text: `Nos registros desagradáveis, ${a} e ${b} apareceram juntas ${plural(pair.together, 'vez', 'vezes')} — em ${pct(pair.together / pair.either)} dos registros em que alguma das duas apareceu.`,
+      basis: `${plural(unpleasant.length, 'registro', 'registros')} ${word(unpleasant.length, 'desagradável considerado', 'desagradáveis considerados')}.`,
       hypothesis: `Quando estou mal, ${a} e ${b} costumam vir juntas.`,
     });
   }

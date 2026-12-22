@@ -133,14 +133,14 @@ await go('/trajetoria');
 await page.getByRole('button', { name: 'Tudo', exact: true }).click();
 await go('/trajetoria/linha');
 await page.getByText('Viagem à serra').waitFor();
-await page.getByText(/2 registro\(s\) no período|3 registro\(s\) no período/).waitFor();
+await page.getByText(/[23] registros no período/).waitFor();
 
 step('filtros combinados no Diário (desagradável + data)');
 await go('/diario');
 await page.getByRole('button', { name: /^Filtros/ }).click();
 await page.getByRole('dialog', { name: 'Filtrar registros' }).getByRole('button', { name: 'Muito desagradável' }).click();
 await page.getByRole('button', { name: /^Ver \d+ resultado/ }).click();
-await page.getByText(/1 resultado\(s\)/).waitFor();
+await page.getByText(/^1 resultado$/).waitFor();
 await page.getByRole('button', { name: 'Limpar' }).first().click();
 
 step('busca geral');

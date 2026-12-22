@@ -7,6 +7,7 @@ import { fmtIndex } from '../../../domain/valence';
 import { MOOD_COLORS } from '../Trajectory';
 import { useTrajectory } from '../useTrajectory';
 import { pct, Note } from './shared';
+import { plural } from '../../../domain/util';
 
 /* ------------------------------------------------------------------------ */
 /* Sono                                                                      */
@@ -69,7 +70,7 @@ export function SleepBody() {
               <p className="small" style={{ margin: 0 }}>
                 {(['onset', 'awakenings', 'early', 'nightmares'] as const)
                   .filter((k) => s.troubles[k])
-                  .map((k) => `${SLEEP_TROUBLE_LABELS[k]}: ${s.troubles[k]} noite(s)`)
+                  .map((k) => `${SLEEP_TROUBLE_LABELS[k]}: ${plural(s.troubles[k], 'noite', 'noites')}`)
                   .join(' · ')}
               </p>
             )}
@@ -84,7 +85,7 @@ export function SleepBody() {
               <div key={f.factor} className="row between small" style={{ gap: 10 }}>
                 <span>{SLEEP_FACTOR_LABELS[f.factor]}</span>
                 <span className="muted" style={{ textAlign: 'right' }}>
-                  {f.nights} noite(s)
+                  {plural(f.nights, 'noite', 'noites')}
                   {f.badWith != null ? ` · ${pct(f.badWith)} ruins (sem ele: ${pct(f.badWithout!)})` : ''}
                   {f.badWith != null && <span style={{ display: 'block', fontWeight: f.clear ? 600 : 400 }}>{f.clear ? 'diferença clara' : 'sem diferença clara'}</span>}
                 </span>

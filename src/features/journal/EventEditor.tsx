@@ -4,7 +4,7 @@ import { goBack, navigate, useRoute } from '../../app/router';
 import { useData } from '../../app/store';
 import { removeWithUndo } from '../../app/undo';
 import { EVENT_CATEGORIES, type EventCategory, type LifeEvent } from '../../domain/schema';
-import { dayKey } from '../../domain/util';
+import { dayKey, plural } from '../../domain/util';
 import { AutoText, Field, fmtDate, Page, useConfirm } from '../../ui/components';
 import { TagInput, TagList } from '../../ui/pickers';
 import { useAutosave } from '../../ui/useAutosave';
@@ -84,7 +84,7 @@ function EventEditor() {
   };
   const periodLine = (
     <div className="card tight small">
-      Nesse período: {moods.length} registro(s) de humor e {exps.length} experiência(s).{' '}
+      Nesse período: {plural(moods.length, 'registro', 'registros')} de humor e {plural(exps.length, 'experiência', 'experiências')}.{' '}
       {moods.length + exps.length > 0 && (
         <button className="btn ghost sm" style={{ paddingLeft: 0 }} onClick={() => navigate(`/diario?de=${from}&ate=${to}`)}>
           Ver no Diário

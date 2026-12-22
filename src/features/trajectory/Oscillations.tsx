@@ -6,6 +6,7 @@ import { changes, buildSeries, gapCount, type SeriesMode } from '../../domain/se
 import { Segmented } from '../../ui/components';
 import { LineChart, SeriesTable } from './LineChart';
 import { useTrajectory } from './useTrajectory';
+import { plural, word } from '../../domain/util';
 
 /**
  * Oscilações de humor e energia ao longo do tempo (gráfico em linha). Respeita o período e os
@@ -60,13 +61,13 @@ export function OscillationPanel({ compact }: { compact?: boolean }) {
         <>
           <div className="card tight small stack" style={{ gap: 6 }}>
             <div>
-              <strong>{t.entries.length}</strong> registro(s) em <strong>{dates}</strong> data(s) neste recorte.
+              <strong>{t.entries.length}</strong> {word(t.entries.length, 'registro', 'registros')} em <strong>{dates}</strong> {word(dates, 'data', 'datas')} neste recorte.
               {mode === 'day' ? ' Cada ponto é o resultado da data: a média dos registros, arredondada ao nível mais próximo (no empate, para longe do neutro).' : ''}
             </div>
             {moodOn && cm.total > 0 && (
               <div>
                 <strong>Humor:</strong> entre pontos consecutivos (sem lacuna), subiu em {cm.up} ({pct(cm.up, cm.total)}), desceu em {cm.down} ({pct(cm.down, cm.total)}) e ficou igual em {cm.same} (
-                {pct(cm.same, cm.total)}). {gapCount(points, 'mood') ? `${gapCount(points, 'mood')} lacuna(s) de mais de 3 dias.` : ''}
+                {pct(cm.same, cm.total)}). {gapCount(points, 'mood') ? `${plural(gapCount(points, 'mood'), 'lacuna', 'lacunas')} de mais de 3 dias.` : ''}
               </div>
             )}
             {energyOn && ce.total > 0 && (

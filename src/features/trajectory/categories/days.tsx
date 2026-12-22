@@ -8,6 +8,7 @@ import { fmtIndex, weekdayIndex, WEEKDAY_INDEX_MIN_DATES } from '../../../domain
 import { ENERGY_COLORS, MOOD_COLORS } from '../Trajectory';
 import { useTrajectory } from '../useTrajectory';
 import { pct, Note, VerdictText, UnitToggle } from './shared';
+import { plural } from '../../../domain/util';
 
 /* ------------------------------------------------------------------------ */
 /* Dias e horários                                                           */
@@ -67,7 +68,7 @@ export function DaysBody() {
               return {
                 label: WEEKDAYS_FULL[d],
                 index: x.index,
-                note: `${x.records} reg. · ${x.dates} data(s)`,
+                note: `${x.records} reg. · ${plural(x.dates, 'data', 'datas')}`,
                 dim: !x.eligible,
                 tag: wIdx.highest?.wd === d ? 'mais alto' : wIdx.lowest?.wd === d ? 'mais baixo' : undefined,
               };
@@ -92,7 +93,7 @@ export function DaysBody() {
             rows={order.map((d) => ({
               label: WEEKDAYS_FULL[d],
               counts: weightedCounts(stats[d].entries, (m) => m.valence + 2),
-              note: `${stats[d].records} reg. · ${stats[d].dates} data(s)`,
+              note: `${stats[d].records} reg. · ${plural(stats[d].dates, 'data', 'datas')}`,
               dim: stats[d].dates < WEEKDAY_MIN_DATES,
             }))}
           />
@@ -142,7 +143,7 @@ export function DaysBody() {
             }))}
           />
           <Note>
-            Madrugada 0–5 h · manhã 6–11 h · tarde 12–17 h · noite 18–23 h. {parts.untimed ? `${parts.untimed} registro(s) sem horário ficaram de fora.` : ''}
+            Madrugada 0–5 h · manhã 6–11 h · tarde 12–17 h · noite 18–23 h. {parts.untimed ? `${plural(parts.untimed, 'registro', 'registros')} sem horário ficaram de fora.` : ''}
           </Note>
         </div>
       </Section>
@@ -154,7 +155,7 @@ export function DaysBody() {
             </p>
           ) : (
             <p style={{ margin: 0 }}>
-              Em {wd.days} data(s) com dois ou mais registros, a avaliação mudou de categoria ao longo do dia em {wd.varied} ({pct(wd.varied / wd.days)}). Do primeiro ao último registro
+              Em {plural(wd.days, 'data', 'datas')} com dois ou mais registros, a avaliação mudou de categoria ao longo do dia em {wd.varied} ({pct(wd.varied / wd.days)}). Do primeiro ao último registro
               do dia: subiu em {wd.up}, desceu em {wd.down} e ficou igual em {wd.same}.
             </p>
           )}

@@ -1,5 +1,6 @@
 import { AppDataSchema, COLLECTIONS, type AppData, type CollectionName } from '../domain/schema';
 import { migrate } from './migrations';
+import { plural } from '../domain/util';
 
 export interface IntegrityReport {
   duplicateIds: number;
@@ -31,7 +32,7 @@ export function parseAppData(raw: unknown): ParseResult | ParseError {
   if (!res.success) {
     const issues = res.error.issues;
     const details = issues.slice(0, 12).map((i) => describeIssue(i, migrated.data));
-    if (issues.length > 12) details.push(`… e mais ${issues.length - 12} problema(s) semelhantes.`);
+    if (issues.length > 12) details.push(`… e mais ${plural(issues.length - 12, 'problema', 'problemas')} semelhantes.`);
     return {
       ok: false,
       error: `O conteúdo tem ${issues.length === 1 ? 'um registro que não corresponde' : 'registros que não correspondem'} ao formato esperado, por isso nada foi importado.`,
@@ -144,7 +145,7 @@ export function repairIntegrity(input: AppData): { data: AppData; report: Integr
     const prev = nights.get(s.date);
     if (!prev || (s.updatedAt ?? '') >= (prev.updatedAt ?? '')) nights.set(s.date, s);
   }
-  if (nights.size !== data.sleepLogs.length) report.notes.push(`${data.sleepLogs.length - nights.size} noite(s) de sono repetida(s) na mesma data foram unificadas.`);
+  if (nights.size !== data.sleepLogs.length) report.notes.push(`${plural(data.sleepLogs.length - nights.size, 'noite', 'noites')} de sono a mais na mesma data: unificadas.`);
   data.sleepLogs = [...nights.values()];
   const has = (c: CollectionName) => new Set<string>((data[c] as any[]).map((e) => e.id));
   const emo = has('emotions');
@@ -191,7 +192,7 @@ export function repairIntegrity(input: AppData): { data: AppData; report: Integr
     .map((u: any) => ({ ...u, experienceId: nullIfMissing(exps, u.experienceId) }));
   if (data.uses.length !== usesBefore) {
     report.danglingRefs += usesBefore - data.uses.length;
-    report.notes.push(`${usesBefore - data.uses.length} uso(s) de estratégia sem item correspondente foram descartados.`);
+    report.notes.push(`${plural(usesBefore - data.uses.length, 'uso', 'usos')} de estratégia sem item correspondente: fora.`);
   }
   const qBefore = data.questions.length;
   data.questions = data.questions.filter((q: any) => secs.has(q.sectionId));
@@ -243,7 +244,7 @@ export function repairIntegrity(input: AppData): { data: AppData; report: Integr
     report.notes.push(`${plans.length} planos de segurança foram unidos em um só (nenhuma linha foi perdida, exceto repetidas).`);
     data.safetyPlans = [merged];
   }
-  if (report.duplicateIds) report.notes.push(`${report.duplicateIds} registro(s) com identificador repetido foram unificados.`);
+  if (report.duplicateIds) report.notes.push(`${plural(report.duplicateIds, 'registro', 'registros')} com identificador repetido: unificados.`);
   return { data: data as AppData, report };
 }
 

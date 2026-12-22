@@ -12,6 +12,7 @@ import { fmtDate, OptCheck, Page, Row, Section, Toggle, useConfirm } from '../..
 import { EnergyBars, ValenceMark } from '../../ui/pickers';
 import { MoodSymbol, SYMBOL_SETS } from '../../ui/symbols';
 import { valenceLabel as vLabel } from '../../domain/scales';
+import { plural } from '../../domain/util';
 
 export function SettingsHome() {
   const st = useStoreState();
@@ -259,7 +260,7 @@ export function EmotionsPage() {
                         if (
                           await ask({
                             title: `Excluir “${e.label}”?`,
-                            body: n ? `Ela será removida de ${n} registro(s). Se quiser preservar o histórico, prefira ocultar.` : 'Ela não está em nenhum registro.',
+                            body: n ? `Ela será removida de ${plural(n, 'registro', 'registros')}. Se quiser preservar o histórico, prefira ocultar.` : 'Ela não está em nenhum registro.',
                             confirm: 'Excluir',
                             danger: true,
                           })
@@ -365,7 +366,7 @@ export function AboutPage() {
           <p className="small" style={{ margin: 0 }}>
             Criado por <strong>Antonio Gabriel Pereira Vasconcelos</strong>
             <br />
-            <a href="mailto:gabrielvasconcelos094@gmail.com" style={{ color: 'var(--primary-ink)' }}>
+            <a href="mailto:gabrielvasconcelos094@gmail.com" style={{ color: 'var(--primary-ink)', overflowWrap: 'anywhere' }}>
               gabrielvasconcelos094@gmail.com
             </a>
           </p>

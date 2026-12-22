@@ -9,7 +9,7 @@ import { Empty, fmtDate, MONTHS_SHORT, Section, Segmented } from '../../../ui/co
 import { CalendarView } from '../../journal/Journal';
 import { IndexBars } from '../charts';
 import { fmtIndex } from '../../../domain/valence';
-import { dayKey as dayKeyOf } from '../../../domain/util';
+import { dayKey as dayKeyOf, plural } from '../../../domain/util';
 import { MOOD_COLORS } from '../Trajectory';
 import { useTrajectory } from '../useTrajectory';
 import { Note } from './shared';
@@ -126,7 +126,7 @@ function YearPixels({ entries, year }: { entries: MoodEntry[]; year: number }) {
         ))}
       </div>
       <Note>
-        {n} dia(s) com registro em {year}. Cada quadrado é o resultado do dia (a média dos registros arredondada ao nível mais próximo). Dias vazios ficam vazios — não contam como neutros. Toque
+        {plural(n, 'dia', 'dias')} com registro em {year}. Cada quadrado é o resultado do dia (a média dos registros arredondada ao nível mais próximo). Dias vazios ficam vazios — não contam como neutros. Toque
         num dia para ver os registros.
       </Note>
     </div>
@@ -183,7 +183,7 @@ function SeasonsView({ entries }: { entries: MoodEntry[] }) {
             rows={allS.map((s) => ({
               label: SEASON_LABELS[s.season],
               index: s.index,
-              note: `${s.dates} data(s) · ${s.years} ano(s)`,
+              note: `${plural(s.dates, 'data', 'datas')} · ${plural(s.years, 'ano', 'anos')}`,
               dim: s.dates < 10,
             }))}
           />
@@ -225,7 +225,7 @@ function YearsView({ entries }: { entries: MoodEntry[] }) {
   return (
     <Section title="Ano a ano">
       <div className="card stack lg">
-        <IndexBars rows={rows.map((r) => ({ label: r.label, index: r.index, note: `${r.records} reg. · ${r.dates} data(s)`, dim: r.dates < 10 }))} />
+        <IndexBars rows={rows.map((r) => ({ label: r.label, index: r.index, note: `${r.records} reg. · ${plural(r.dates, 'data', 'datas')}`, dim: r.dates < 10 }))} />
         {rows.map((r) => (
           <div key={r.key} className="stack" style={{ gap: 4 }}>
             <span className="xs muted">{r.label}</span>

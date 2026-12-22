@@ -13,7 +13,7 @@ import { useId, useMemo, useRef, useState } from 'react';
 import { navigate } from '../../app/router';
 import { useData } from '../../app/store';
 import { energyLabel, valenceLabel } from '../../domain/scales';
-import { dayKey } from '../../domain/util';
+import { dayKey, plural } from '../../domain/util';
 import { axisTicks, gapCount, segments, type SeriesMode, type SeriesPoint } from '../../domain/series';
 import { fmtDate } from '../../ui/components';
 import { EnergyBars, TagList, ValenceMark } from '../../ui/pickers';
@@ -104,10 +104,10 @@ export function LineChart(props: LineChartProps) {
 
   const desc = (() => {
     const parts: string[] = [];
-    if (props.showMood) parts.push(`humor em ${visible.filter((p) => p.mood !== null).length} ponto(s)`);
-    if (props.showEnergy) parts.push(`energia em ${visible.filter((p) => p.energy !== null).length} ponto(s)`);
+    if (props.showMood) parts.push(`humor em ${plural(visible.filter((p) => p.mood !== null).length, 'ponto', 'pontos')}`);
+    if (props.showEnergy) parts.push(`energia em ${plural(visible.filter((p) => p.energy !== null).length, 'ponto', 'pontos')}`);
     const th = [...(props.thoughtDays ?? [])].filter((d) => d >= props.from && d <= props.to).length;
-    return `Gráfico em linha de ${parts.join(' e ')}, de ${fmtDate(props.from, { short: true })} a ${fmtDate(props.to, { short: true })}.${th ? ` ${th} data(s) com registro de pensamentos de morte ou de se machucar, marcadas.` : ''} Use as setas para percorrer os pontos.`;
+    return `Gráfico em linha de ${parts.join(' e ')}, de ${fmtDate(props.from, { short: true })} a ${fmtDate(props.to, { short: true })}.${th ? ` ${plural(th, 'data', 'datas')} com registro de pensamentos de morte ou de se machucar, marcadas.` : ''} Use as setas para percorrer os pontos.`;
   })();
 
   const dayMs = 86400000;

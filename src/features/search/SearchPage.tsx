@@ -4,7 +4,7 @@ import { navigate } from '../../app/router';
 import { useData } from '../../app/store';
 import { searchAll, SEARCH_KIND_LABELS, type SearchKind } from '../../domain/search';
 import { PERIOD_LABELS, periodDays, type PeriodKind } from '../../domain/filters';
-import { fold } from '../../domain/util';
+import { fold, plural } from '../../domain/util';
 import { fmtDate, Page } from '../../ui/components';
 
 function Highlight({ text, words }: { text: string; words: string[] }) {
@@ -92,7 +92,7 @@ export function SearchPage() {
         </p>
       ) : (
         <div style={{ marginTop: 16 }}>
-          <p className="xs faint">{hits.length} resultado(s)</p>
+          <p className="xs faint">{plural(hits.length, 'resultado', 'resultados')}</p>
           {groups.map(([kind, list]) => (
             <section key={kind} className="section" style={{ margin: '14px 0' }}>
               <p className="kicker">

@@ -16,7 +16,7 @@ import { toast } from '../../app/toast';
 import { removeWithUndo } from '../../app/undo';
 import { activeMeds, currentDose, doseLabel, insertDose, fmtFuzzy, hasStopped, isActive, pastMeds, precisionOf, stopText, STOP_REASON_LABELS, periodLabel, type DatePrecision } from '../../domain/care';
 import { STOP_REASONS, type Medication } from '../../domain/schema';
-import { dayKey } from '../../domain/util';
+import { dayKey, plural } from '../../domain/util';
 import { AutoText, Field, fmtDate, Page, Section, useConfirm } from '../../ui/components';
 
 const SCHEDULE_HINTS = ['1x ao dia, de manhã', '1x ao dia, à noite', '2x ao dia', 'se necessário'];
@@ -27,7 +27,7 @@ function since(m: Medication, today: string) {
   if (date == null || date.length < 10) return periodLabel(m, today);
   const days = Math.round((new Date(today + 'T12:00:00').getTime() - new Date(date + 'T12:00:00').getTime()) / 86400000);
   if (days < 0) return `a partir de ${fmtDate(date, { short: true })}`;
-  if (days < 60) return `há ${days} dia(s)`;
+  if (days < 60) return `há ${plural(days, 'dia', 'dias')}`;
   const months = Math.round(days / 30.4);
   return months < 24 ? `há ${months} meses` : `há ${Math.round(months / 12)} anos`;
 }

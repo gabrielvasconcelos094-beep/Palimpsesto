@@ -8,7 +8,7 @@ import { gatherForSituation, isUpcoming } from '../../domain/situations';
 import { KIND_LABELS } from '../../domain/scales';
 import type { Situation } from '../../domain/schema';
 import { SITUATION_TEMPLATES } from '../../domain/seed';
-import { fold, newId } from '../../domain/util';
+import { fold, newId, plural } from '../../domain/util';
 import { AutoText, Empty, Field, fmtDate, Page, Section, Sheet, useConfirm } from '../../ui/components';
 import { TagInput, TagList } from '../../ui/pickers';
 import { useAutosave } from '../../ui/useAutosave';
@@ -278,7 +278,7 @@ function SituationView({ s }: { s: Situation }) {
                   <div className="title">{x.name}</div>
                   <div className="meta">
                     {KIND_LABELS[x.kind].singular} · {whyLabel(why)}
-                    {total ? ` · funcionou ao menos em parte ${worked} de ${total} vez(es)` : ''}
+                    {total ? ` · funcionou ao menos em parte ${worked} de ${plural(total, 'vez', 'vezes')}` : ''}
                   </div>
                 </button>
                 {pinBtn({ field: 'itemIds', id: x.id, linked: why === 'vinculado' })}

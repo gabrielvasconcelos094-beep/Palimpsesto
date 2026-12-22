@@ -6,6 +6,7 @@ import { Distribution, Evolution, HeatTable } from '../charts';
 import { ENERGY_COLORS } from '../Trajectory';
 import { useTrajectory } from '../useTrajectory';
 import { pct, monthLabel, Note } from './shared';
+import { plural } from '../../../domain/util';
 
 /* ------------------------------------------------------------------------ */
 /* Energia                                                                   */
@@ -30,7 +31,7 @@ export function EnergyBody() {
       <Section title="Distribuição">
         <div className="card">
           <Distribution labels={eLabels} colors={ENERGY_COLORS} counts={energyCounts(withE)} compare={t.period.compare && prevE.length ? energyCounts(prevE) : null} />
-          <Note>{withE.length} registro(s) com energia. Ative “comparar com o período anterior” na visão geral para ver as duas barras.</Note>
+          <Note>{plural(withE.length, 'registro', 'registros')} com energia. Ative “comparar com o período anterior” na visão geral para ver as duas barras.</Note>
         </div>
       </Section>
       <Section title="Evolução">

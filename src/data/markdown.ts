@@ -27,6 +27,7 @@ import {
 } from '../domain/scales';
 import { INDICATOR_KEYS, type AppData, type MoodEntry } from '../domain/schema';
 import { THOUGHT_DURATION_LABELS, THOUGHT_LABELS } from '../domain/thoughts';
+import { plural } from '../domain/util';
 
 /** Primeira linha de todo arquivo: permite à importação reconhecer o arquivo e explicar o engano. */
 export const MD_MARKER = '<!-- palimpsesto-markdown v1 -->';
@@ -120,7 +121,6 @@ function mdTime(at: string, precision: MoodEntry['timePrecision']): string {
   return at.slice(11, 16);
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const inRange = (day: string, from: string, to: string) => day >= from && day <= to;
 
 /* ------------------------------------------------------------------ */

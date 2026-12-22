@@ -28,6 +28,8 @@ export function applyTokens(t: Tokens, prefs: Preferences, target: HTMLElement =
     target.dataset.reduceMotion = String(prefs.reduceMotion);
     // Estilo visual independente da paleta.
     target.dataset.style = prefs.visualStyle;
+    // Tamanho do texto grande: a interface troca colunas por linhas (ver global.css).
+    target.dataset.text = prefs.textScale >= 1.15 ? 'large' : 'normal';
   }
 }
 

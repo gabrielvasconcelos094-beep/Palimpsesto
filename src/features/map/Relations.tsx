@@ -38,7 +38,7 @@ import {
 } from '../../domain/relations';
 import { valenceLabel } from '../../domain/scales';
 import { PERSON_GROUPS, RELATION_RINGS, type MoodEntry, type Person, type PersonGroup, type RelationRing, type RelationState } from '../../domain/schema';
-import { addDays, dayKey } from '../../domain/util';
+import { addDays, dayKey, plural } from '../../domain/util';
 import { AutoText, Empty, Field, fmtDate, Page, Section, Segmented, Sheet, useConfirm } from '../../ui/components';
 import { ValenceMark } from '../../ui/pickers';
 import { MoodSheet } from '../journal/MoodSheet';
@@ -377,7 +377,6 @@ function Bars({ label, v, color }: { label: string; v: number; color: string }) 
   );
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Leituras descritivas — perguntas para pensar, não conclusões. */
 function Readings({ reading, changes, since, people }: { reading: ReturnType<typeof readCircle>; changes: RelationChange[]; since: string; people: Map<string, Person> }) {
@@ -613,7 +612,7 @@ function LevelField({ label, value, onChange, color }: { label: string; value: n
     <Field label={label}>
       <div className="scale compact" role="radiogroup" aria-label={label}>
         {LEVEL_LABELS.map((l, i) => (
-          <button key={l} role="radio" aria-checked={value === i} aria-pressed={value === i} onClick={() => onChange(i)} style={value === i && i > 0 ? { boxShadow: `inset 0 -3px 0 ${color}` } : undefined}>
+          <button key={l} role="radio" aria-checked={value === i} onClick={() => onChange(i)} style={value === i && i > 0 ? { boxShadow: `inset 0 -3px 0 ${color}` } : undefined}>
             <span>{l}</span>
           </button>
         ))}

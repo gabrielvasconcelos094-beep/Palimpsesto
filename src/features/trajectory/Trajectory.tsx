@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ChevronRight, EyeOff, FileText, Lightbulb, Settings2, SlidersHorizontal } from 'lucide-react';
 import { navigate } from '../../app/router';
-import { dayKey } from '../../domain/util';
+import { dayKey, plural } from '../../domain/util';
 import { store } from '../../app/store';
 import { toast } from '../../app/toast';
 import { valenceCounts } from '../../domain/analytics';
@@ -68,7 +68,7 @@ export function PeriodBar() {
         onChange={t.setFilters}
         showType={false}
         showPeriod={false}
-        resultLabel={`Ver estatísticas de ${t.entries.length} registro(s)`}
+        resultLabel={`Ver estatísticas de ${plural(t.entries.length, 'registro', 'registros')}`}
       />
     </>
   );
@@ -171,7 +171,7 @@ export function Trajectory() {
             </p>
             <Toggle
               label="Comparar com o período anterior"
-              help={t.period.compare ? `${fmtDate(t.prevRange.from, { short: true })} a ${fmtDate(t.prevRange.to, { short: true })} · ${t.prevEntries.length} registro(s)` : undefined}
+              help={t.period.compare ? `${fmtDate(t.prevRange.from, { short: true })} a ${fmtDate(t.prevRange.to, { short: true })} · ${plural(t.prevEntries.length, 'registro', 'registros')}` : undefined}
               checked={t.period.compare}
               onChange={(compare) => t.setPeriod({ ...t.period, compare })}
             />
@@ -219,7 +219,7 @@ export function Trajectory() {
           )}
           {prefs.dismissedInsights.length > 0 && (
             <button className="btn ghost sm" style={{ marginTop: 6 }} onClick={() => store.setPreferences({ dismissedInsights: [] })}>
-              Mostrar {prefs.dismissedInsights.length} observação(ões) ocultada(s)
+              Mostrar {plural(prefs.dismissedInsights.length, 'observação oculta', 'observações ocultas')}
             </button>
           )}
         </Section>

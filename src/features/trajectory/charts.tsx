@@ -225,16 +225,16 @@ export function StackRows(props: {
 export function HeatTable(props: { rowLabels: string[]; colLabels: string[]; values: number[][]; caption: string }) {
   const max = Math.max(1, ...props.values.flat());
   return (
-    <div style={{ overflowX: 'auto' }}>
+    <div style={{ overflowX: 'auto' }} tabIndex={0} role="group" aria-label={props.caption}>
       <table className="heat-table" style={{ borderCollapse: 'separate', borderSpacing: 3, fontSize: 12, width: '100%' }}>
         <caption className="xs muted" style={{ textAlign: 'left', captionSide: 'bottom', paddingTop: 6 }}>
           {props.caption}
         </caption>
         <thead>
           <tr>
-            <th />
+            <td />
             {props.colLabels.map((c) => (
-              <th key={c} className="faint" style={{ fontWeight: 500, padding: '0 2px' }}>
+              <th key={c} scope="col" className="faint" style={{ fontWeight: 500, padding: '0 2px' }}>
                 {c}
               </th>
             ))}
@@ -243,7 +243,7 @@ export function HeatTable(props: { rowLabels: string[]; colLabels: string[]; val
         <tbody>
           {props.rowLabels.map((r, i) => (
             <tr key={r}>
-              <th style={{ textAlign: 'left', fontWeight: 500, paddingRight: 6, whiteSpace: 'nowrap' }}>{r}</th>
+              <th scope="row" style={{ textAlign: 'left', fontWeight: 500, paddingRight: 6, whiteSpace: 'nowrap' }}>{r}</th>
               {props.values[i].map((v, j) => (
                 <td
                   key={j}

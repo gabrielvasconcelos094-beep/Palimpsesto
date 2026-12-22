@@ -88,7 +88,7 @@ step('índice por dia da semana aparece com contagem de registros e datas');
 await go('/trajetoria/dias');
 await page.getByText('Índice por dia da semana').waitFor();
 assert.ok((await page.locator('.index-track').count()) === 7);
-await page.getByText(/reg\. · \d data\(s\)/).first().waitFor();
+await page.getByText(/reg\. · \d datas?/).first().waitFor();
 
 step('comparar dois meses escolhidos livremente');
 await go('/trajetoria/evolucao');

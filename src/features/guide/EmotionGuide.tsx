@@ -19,6 +19,7 @@ import { AutoText, Empty, Field, fmtDate, Page, Section } from '../../ui/compone
 import { ValenceMark } from '../../ui/pickers';
 import { Distribution } from '../trajectory/charts';
 import { MOOD_COLORS } from '../trajectory/Trajectory';
+import { plural } from '../../domain/util';
 
 /** Para que cada emoção costuma servir — ponto de partida, não regra. */
 export const EMOTION_FUNCTION: Record<string, string> = {
@@ -70,7 +71,7 @@ export function EmotionsListPage() {
             <div className="grow">
               <div className="title">{e.label}</div>
               <div className="meta">
-                {n ? `${n} registro(s) · última vez ${fmtDate(last!, { short: true })}` : 'Ainda não registrada'}
+                {n ? `${plural(n, 'registro', 'registros')} · última vez ${fmtDate(last!, { short: true })}` : 'Ainda não registrada'}
                 {guided ? ' · com seu guia' : ''}
               </div>
             </div>
@@ -211,7 +212,7 @@ function Profile({ e }: { e: Emotion }) {
                   ))}
                   {intensity.length > 0 && (
                     <p className="small" style={{ margin: 0 }}>
-                      Nas {intensity.length} experiência(s) em que você mediu a intensidade antes e depois, ela{' '}
+                      {intensity.length === 1 ? 'Na experiência' : `Nas ${intensity.length} experiências`} em que você mediu a intensidade antes e depois, ela{' '}
                       {(() => {
                         const d = intensity.map((x) => (x.intensityAfter as number) - (x.intensityBefore as number)).sort((a, b) => a - b);
                         const med = d[Math.floor((d.length - 1) / 2)];

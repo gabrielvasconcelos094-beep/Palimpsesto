@@ -87,7 +87,7 @@ await card.getByText('Quando sente frustração').waitFor();
 await card.getByText('Você registrou que faz bem — durante o trabalho.').waitFor();
 await card.getByText('Ouvir música').click();
 await until(() => location.hash.startsWith('#/guia/item/'));
-assert.equal(await page.locator('input[placeholder="Ex.: Ouvir música com fones"]').inputValue(), 'Ouvir música');
+await page.getByRole('heading', { level: 1, name: 'Ouvir música' }).waitFor(); // abre em leitura (1.19)
 await go('/');
 await card.getByRole('button', { name: 'Dispensar' }).click();
 await until(() => window.__pal.store.getState().device.dismissedSupport.length === 1);
@@ -114,7 +114,7 @@ await page.evaluate(() => {
 });
 await go('/trajetoria/contextos');
 await page.getByRole('heading', { name: 'O que você relatou' }).waitFor();
-await page.getByText(/4 reg\. · 4 data\(s\)/).waitFor();
+await page.getByText(/4 reg\. · 4 datas/).waitFor();
 await page.locator('.chips').getByRole('button', { name: 'trabalho' }).click();
 await until(() => location.hash.startsWith('#/diario'));
 await page.getByText(/Uma dificuldade com o prazo/).waitFor();

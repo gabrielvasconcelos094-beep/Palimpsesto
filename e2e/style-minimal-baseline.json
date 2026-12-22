@@ -17,7 +17,7 @@
   "paddingLeft": "18px",
   "marginTop": "0px",
   "width": "393px",
-  "height": "1381.19px",
+  "height": "1457.62px",
   "letterSpacing": "normal",
   "textTransform": "none",
   "gap": "normal",
@@ -150,7 +150,7 @@
   "position": "static"
  },
  "/ .nav": {
-  "backgroundColor": "color(srgb 0.956863 0.937255 0.901961 / 0.88)",
+  "backgroundColor": "color(srgb 0.956863 0.937255 0.901961 / 0.94)",
   "color": "rgb(12, 12, 11)",
   "borderTopLeftRadius": "0px",
   "borderTopRightRadius": "0px",

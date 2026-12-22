@@ -6,6 +6,7 @@ import { Empty, fmtDate, Section } from '../../../ui/components';
 import { EventIcon, eventRange } from '../../journal/EventEditor';
 import { MOOD_COLORS } from '../Trajectory';
 import { useTrajectory } from '../useTrajectory';
+import { plural } from '../../../domain/util';
 
 /* ------------------------------------------------------------------------ */
 /* Linha do tempo                                                            */
@@ -72,7 +73,7 @@ export function TimelineBody() {
                       {c.map((x, i) => (x ? <div key={i} style={{ width: `${(x / during.length) * 100}%`, background: MOOD_COLORS[i] }} /> : null))}
                     </div>
                     <p className="xs faint" style={{ margin: '4px 0 0' }}>
-                      {during.length} registro(s) no período · mais frequente: {valenceLabel(c.indexOf(Math.max(...c)) - 2, labels).toLowerCase()}
+                      {plural(during.length, 'registro', 'registros')} no período · mais frequente: {valenceLabel(c.indexOf(Math.max(...c)) - 2, labels).toLowerCase()}
                     </p>
                   </>
                 ) : (

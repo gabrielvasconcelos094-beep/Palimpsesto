@@ -60,7 +60,7 @@ await go('/busca');
 await page.getByRole('searchbox').or(page.getByRole('textbox')).first().fill('palavraSecretaXYZ');
 await page.getByText('Nada encontrado para “palavraSecretaXYZ”.').waitFor(); // o texto lacrado não é pesquisável
 await page.getByRole('searchbox').or(page.getByRole('textbox')).first().fill('depois da viagem');
-await page.getByText(/resultado\(s\)/).waitFor(); // o título continua encontrável
+await page.getByText(/^\d+ resultados?$/).waitFor(); // o título continua encontrável
 assert.equal(await page.locator('main').getByText(/cansaço passa/).count(), 0, 'busca não revela carta lacrada');
 
 step('Cartas: lacrada esconde o texto; abrir antes da data pede confirmação; excluir e desfazer');

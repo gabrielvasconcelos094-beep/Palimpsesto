@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { startTransition, useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Feather, Flag, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { navigate, setQuery, useRoute } from '../../app/router';
 import { useSharedFilters } from '../../app/filters';
@@ -8,7 +8,7 @@ import type { Experience, HardThought, LifeEvent, MoodEntry } from '../../domain
 import { ThoughtListRow } from '../care/ThoughtListRow';
 import { HeartHandshake } from 'lucide-react';
 import { activeCount, contextFor, describeFilters, isRetro, matchEvent, matchExperience, matchMood, NO_FILTERS, periodDays } from '../../domain/filters';
-import { addDays, dayKey, startOfWeek } from '../../domain/util';
+import { addDays, dayKey, startOfWeek, plural } from '../../domain/util';
 import { dayResult } from '../../domain/valence';
 import { Empty, fmtDate, fmtMonth, Page, relativeDay, Segmented, Sheet } from '../../ui/components';
 import { FilterSheet, FilterSummary } from '../../ui/FilterSheet';
@@ -110,7 +110,12 @@ export function Journal() {
   const [add, setAdd] = useState<{ open: boolean; day: string | null }>({ open: false, day: null });
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [f, setF] = useSharedFilters();
-  const [limit, setLimit] = useState(30);
+  // Primeiro o que cabe na tela; o resto dos 30 dias entra logo depois, sem atrasar a abertura.
+  const [limit, setLimit] = useState(8);
+  useEffect(() => {
+    const t = setTimeout(() => startTransition(() => setLimit((l) => Math.max(l, 30))), 60);
+    return () => clearTimeout(t);
+  }, []);
   const labels = data.preferences.valenceLabels;
   const ctx = useMemo(() => contextFor(data), [data]);
 
@@ -149,7 +154,11 @@ export function Journal() {
 
   const days = useMemo(() => {
     const map = new Map<string, Item[]>();
-    for (const it of items) map.set(it.day, [...(map.get(it.day) ?? []), it]);
+    for (const it of items) {
+      const l = map.get(it.day);
+      if (l) l.push(it);
+      else map.set(it.day, [it]);
+    }
     return [...map.entries()];
   }, [items]);
 
@@ -183,7 +192,7 @@ export function Journal() {
       />
 
       <FilterSummary items={describeFilters(f, data, (v) => valenceLabel(v, labels))} onClear={() => setF(NO_FILTERS)} />
-      {active > 0 && <p className="xs muted" style={{ margin: '6px 0 0' }}>{items.length} resultado(s)</p>}
+      {active > 0 && <p className="xs muted" style={{ margin: '6px 0 0' }}>{plural(items.length, 'resultado', 'resultados')}</p>}
 
       {view === 'calendario' ? (
         <CalendarView
@@ -221,7 +230,7 @@ export function Journal() {
                   it.kind === 'thought' ? (
                     <ThoughtListRow key={it.t.id} x={it.t} />
                   ) : it.kind === 'mood' ? (
-                    <MoodRow key={it.m.id} m={it.m} onOpen={() => setSheet({ open: true, id: it.m.id, day: null })} />
+                    <MoodRow key={it.m.id} ctx={ctx} m={it.m} onOpen={() => setSheet({ open: true, id: it.m.id, day: null })} />
                   ) : it.kind === 'exp' ? (
                     <button key={it.x.id} className="list-row" onClick={() => navigate(`/diario/experiencia/${it.x.id}`)}>
                       <span className="vmark" style={{ width: 22, height: 22, background: 'var(--primary-soft)', color: 'var(--primary-ink)' }}>
@@ -263,15 +272,15 @@ export function Journal() {
       )}
 
       <AddSheet open={add.open} day={add.day} onClose={() => setAdd({ open: false, day: add.day })} onMood={() => setSheet({ open: true, id: null, day: add.day })} />
-      <FilterSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} value={f} onChange={setF} resultLabel={`Ver ${items.length} resultado(s)`} />
+      <FilterSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} value={f} onChange={setF} resultLabel={`Ver ${plural(items.length, 'resultado', 'resultados')}`} />
       <MoodSheet open={sheet.open} onClose={() => setSheet({ ...sheet, open: false })} entryId={sheet.id} initialDay={sheet.day} />
     </Page>
   );
 }
 
-export function MoodRow({ m, onOpen }: { m: MoodEntry; onOpen: () => void }) {
+/** `ctx` vem da lista: montar os índices de nomes uma vez por linha custava caro com anos de registros. */
+export function MoodRow({ m, ctx, onOpen }: { m: MoodEntry; ctx: ReturnType<typeof contextFor>; onOpen: () => void }) {
   const data = useData();
-  const ctx = useMemo(() => contextFor(data), [data]);
   return (
     <button className="list-row" onClick={onOpen}>
       <MoodDot v={m.valence} title={valenceLabel(m.valence, data.preferences.valenceLabels)} />
@@ -324,6 +333,7 @@ export function CalendarView({
 }) {
   const data = useData();
   const labels = data.preferences.valenceLabels;
+  const ctx = useMemo(() => contextFor(data), [data]);
   const ws = data.preferences.weekStartsOn;
   const [month, setMonth] = useState(() => {
     const n = new Date();
@@ -416,7 +426,7 @@ export function CalendarView({
         )}
       </div>
       <p className="small muted" style={{ marginTop: 12 }}>
-        {monthEntries.length} registro(s) de humor neste mês, em {new Set(monthEntries.map((e) => e.at.slice(0, 10))).size} dia(s). Com mais de um registro, o símbolo é o resultado
+        {plural(monthEntries.length, 'registro', 'registros')} de humor neste mês, em {plural(new Set(monthEntries.map((e) => e.at.slice(0, 10))).size, 'dia', 'dias')}. Com mais de um registro, o símbolo é o resultado
         do dia (a média arredondada ao nível mais próximo; no empate, para longe do neutro) e o número indica quantos registros há. Toque no dia para ver cada um. Dias sem registro
         ficam em branco — não contam como neutros.
       </p>
@@ -452,7 +462,7 @@ export function CalendarView({
             {selEntries.length > 0 && (
               <div className="list">
                 {selEntries.map((m) => (
-                  <MoodRow key={m.id} m={m} onOpen={() => onOpen(m.id)} />
+                  <MoodRow key={m.id} ctx={ctx} m={m} onOpen={() => onOpen(m.id)} />
                 ))}
               </div>
             )}

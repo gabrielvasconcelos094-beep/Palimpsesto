@@ -21,7 +21,7 @@ import { agendaFor, apptTitle, lastDone, lastGender, past, REMINDER_OPTIONS, who
 import { REQUESTS, type AgendaItem, type Appointment } from '../../domain/schema';
 import { buildSeries } from '../../domain/series';
 import { fmtHours } from '../../domain/sleep';
-import { dayKey } from '../../domain/util';
+import { dayKey, plural } from '../../domain/util';
 import { fmtIndex } from '../../domain/valence';
 import { clearExportCache, deliverFile } from '../../platform/native';
 import { cancelReminder, notificationPermission, syncReminder } from '../../platform/reminders';
@@ -42,7 +42,7 @@ export function apptLabel(a: Pick<Appointment, 'date' | 'time'>) {
 }
 function relative(a: Appointment, today: string) {
   const days = Math.round((new Date(a.date + 'T12:00:00').getTime() - new Date(today + 'T12:00:00').getTime()) / 86400000);
-  return days === 0 ? 'hoje' : days === 1 ? 'amanhã' : days > 1 ? `em ${days} dias` : `há ${-days} dia(s)`;
+  return days === 0 ? 'hoje' : days === 1 ? 'amanhã' : days > 1 ? `em ${days} dias` : `há ${plural(-days, 'dia', 'dias')}`;
 }
 
 /* ------------------------------------------------------------------------ */
@@ -71,9 +71,9 @@ export function AppointmentsSection() {
             <div className="xs faint" style={{ marginTop: 4 }}>
               {[
                 next.reminderMinutes != null ? 'com lembrete' : null,
-                agendaFor(data.agenda, next).length ? `${agendaFor(data.agenda, next).length} assunto(s) na pauta` : null,
+                agendaFor(data.agenda, next).length ? `${plural(agendaFor(data.agenda, next).length, 'assunto', 'assuntos')} na pauta` : null,
                 next.questions.trim() ? 'perguntas anotadas' : null,
-                next.requests.length ? `${next.requests.length} pedido(s)` : null,
+                next.requests.length ? `${plural(next.requests.length, 'pedido', 'pedidos')}` : null,
               ]
                 .filter(Boolean)
                 .join(' · ') || 'Toque para preparar'}
@@ -276,7 +276,7 @@ function AppointmentDetail({ a }: { a: Appointment }) {
   const markDone = async () => {
     patch({ status: 'done' });
     setTab('depois');
-    if (open.length) toast(`Marque na pauta o que foi conversado (${open.length} assunto(s)).`, 4000);
+    if (open.length) toast(`Marque na pauta o que foi conversado (${plural(open.length, 'assunto', 'assuntos')}).`, 4000);
   };
 
   const report = async () => {
@@ -419,12 +419,12 @@ function AppointmentDetail({ a }: { a: Appointment }) {
                 {fromSel ? 'No período escolhido' : prev ? `Desde a última consulta (${fmtDate(prev.date, { short: true })})` : 'Nos últimos 30 dias'}
                 {to < a.date ? ' até hoje' : ''}:
               </strong>{' '}
-              {sum.records ? `${sum.records} registro(s) de humor em ${sum.dates} data(s), índice ${fmtIndex(sum.index)}` : 'nenhum registro de humor'}
-              {sum.nights ? ` · sono: ${sum.nights} noite(s), mediana ${fmtHours(sum.sleepMedian)}` : ''}
+              {sum.records ? `${plural(sum.records, 'registro', 'registros')} de humor em ${plural(sum.dates, 'data', 'datas')}, índice ${fmtIndex(sum.index)}` : 'nenhum registro de humor'}
+              {sum.nights ? ` · sono: ${plural(sum.nights, 'noite', 'noites')}, mediana ${fmtHours(sum.sleepMedian)}` : ''}
               {sum.phq9 ? ` · PHQ-9 ${sum.phq9.score}` : ''}
               {sum.gad7 ? ` · GAD-7 ${sum.gad7.score}` : ''}
-              {sum.medChanges ? ` · ${sum.medChanges} mudança(s) de medicação` : ''}
-              {sum.events ? ` · ${sum.events} acontecimento(s)` : ''}.
+              {sum.medChanges ? ` · ${plural(sum.medChanges, 'mudança', 'mudanças')} de medicação` : ''}
+              {sum.events ? ` · ${plural(sum.events, 'acontecimento', 'acontecimentos')}` : ''}.
               </div>
               <button
                 className="btn ghost sm"

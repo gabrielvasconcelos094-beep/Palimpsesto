@@ -51,7 +51,7 @@ export function SleepFields({ value, onChange }: { value: SleepValue; onChange: 
             const v = i + 1;
             const on = value.quality === v;
             return (
-              <button key={q.label} role="radio" aria-checked={on} aria-pressed={on} onClick={() => set({ quality: on ? null : v })}>
+              <button key={q.label} role="radio" aria-checked={on} onClick={() => set({ quality: on ? null : v })}>
                 <span className="q-label">{q.label}</span>
                 <span className="q-hint">{q.hint}</span>
               </button>

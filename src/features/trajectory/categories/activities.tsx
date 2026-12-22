@@ -6,6 +6,7 @@ import { OutcomeBar, OutcomeLegend } from '../../guide/Repertoire';
 import { Bars } from '../charts';
 import { useTrajectory } from '../useTrajectory';
 import { pct, monthLabel, Note } from './shared';
+import { plural } from '../../../domain/util';
 
 /* ------------------------------------------------------------------------ */
 /* Atividades e estratégias                                                  */
@@ -51,11 +52,11 @@ export function ActivitiesBody() {
               return (
                 <div key={a.itemId} className="card tight">
                   <div className="row between">
-                    <button style={{ background: 'none', border: 0, padding: 0, fontWeight: 600, color: 'inherit' }} onClick={() => navigate(`/guia/item/${a.itemId}`)}>
+                    <button style={{ background: 'none', border: 0, padding: '6px 0', margin: '-6px 0', minWidth: 32, textAlign: 'left', fontWeight: 600, color: 'inherit' }} onClick={() => navigate(`/guia/item/${a.itemId}`)}>
                       {it.name}
                     </button>
                     <span className="xs muted">
-                      {a.records} reg. · {a.dates} data(s)
+                      {a.records} reg. · {plural(a.dates, 'data', 'datas')}
                     </span>
                   </div>
                   <div className="stack" style={{ gap: 4, marginTop: 8 }}>
@@ -70,7 +71,7 @@ export function ActivitiesBody() {
                   </div>
                   {a.change.compared > 0 && (
                     <p className="xs" style={{ margin: '6px 0 0' }}>
-                      Comparado ao registro anterior do mesmo dia ({a.change.compared} vez(es)): melhor em {a.change.up}, igual em {a.change.same}, pior em {a.change.down}.
+                      Comparado ao registro anterior do mesmo dia ({plural(a.change.compared, 'vez', 'vezes')}): melhor em {a.change.up}, igual em {a.change.same}, pior em {a.change.down}.
                     </p>
                   )}
                   {months.length > 1 && (
@@ -121,7 +122,7 @@ export function ActivitiesBody() {
                       <div key={x.itemId}>
                         <div className="row between small">
                           <span>{items.get(x.itemId)!.name}</span>
-                          <span className="xs muted">{x.uses} uso(s)</span>
+                          <span className="xs muted">{plural(x.uses, 'uso', 'usos')}</span>
                         </div>
                         <div style={{ marginTop: 4 }}>
                           <OutcomeBar counts={x.counts} />

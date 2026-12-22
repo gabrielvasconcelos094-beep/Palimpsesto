@@ -31,7 +31,7 @@ import {
   score,
 } from '../../domain/assessments';
 import { INSTRUMENTS, type AgendaItem, type Assessment, type Instrument, type SafetyPlan } from '../../domain/schema';
-import { dayKey } from '../../domain/util';
+import { dayKey, plural } from '../../domain/util';
 import { clearExportCache, deliverFile } from '../../platform/native';
 import { CONSULT_SECTIONS } from '../../report/sections';
 import { AppointmentsSection } from './Appointments';
@@ -103,7 +103,7 @@ export function CareTab() {
                   </div>
                   <div className="meta">
                     {last
-                      ? `Último: ${score(last)} de ${def.max} (sintomas ${band(id, score(last)).label}) · ${daysSince(last.date, today) === 0 ? 'hoje' : `há ${daysSince(last.date, today)} dia(s)`}`
+                      ? `Último: ${score(last)} de ${def.max} (sintomas ${band(id, score(last)).label}) · ${daysSince(last.date, today) === 0 ? 'hoje' : `há ${plural(daysSince(last.date, today), 'dia', 'dias')}`}`
                       : 'Ainda não respondido'}
                   </div>
                 </div>
@@ -182,7 +182,7 @@ function AgendaSection() {
       )}
       {done.length > 0 && (
         <button className="btn ghost sm" style={{ marginTop: 6 }} onClick={() => setShowDone(!showDone)} aria-expanded={showDone}>
-          {showDone ? 'Ocultar' : 'Ver'} {done.length} assunto(s) já conversado(s)
+          {showDone ? 'Ocultar' : 'Ver'} {plural(done.length, 'assunto já conversado', 'assuntos já conversados')}
         </button>
       )}
       {showDone && (
@@ -327,7 +327,6 @@ export function AssessmentPage() {
                         role="radio"
                         aria-checked={answers[i] === v}
                         className="chip"
-                        aria-pressed={answers[i] === v}
                         onClick={() => setAnswers(answers.map((x, j) => (j === i ? v : x)))}
                       >
                         {o}
@@ -340,7 +339,7 @@ export function AssessmentPage() {
                 <Field label={DIFFICULTY_QUESTION} optional>
                   <div className="chips" role="radiogroup" aria-label="Dificuldade">
                     {DIFFICULTY_OPTIONS.map((o, v) => (
-                      <button key={v} role="radio" aria-checked={difficulty === v} className="chip" aria-pressed={difficulty === v} onClick={() => setDifficulty(difficulty === v ? null : v)}>
+                      <button key={v} role="radio" aria-checked={difficulty === v} className="chip" onClick={() => setDifficulty(difficulty === v ? null : v)}>
                         {o}
                       </button>
                     ))}
@@ -392,7 +391,7 @@ function AssessmentResult({ a, prev, onAgain, onHistory }: { a: Assessment; prev
         {ch && (
           <p className="small" style={{ margin: 0 }}>
             Em relação a {fmtDate(prev!.date, { short: true })} ({score(prev!)}): {ch.delta > 0 ? '+' : ''}
-            {ch.delta} ponto(s).{' '}
+            {plural(ch.delta, 'ponto', 'pontos')}.{' '}
             {ch.kind === 'better' ? 'Uma redução clinicamente relevante.' : ch.kind === 'worse' ? 'Um aumento clinicamente relevante — vale levar à consulta.' : `Dentro da variação esperada (menos de ${def.minChange} pontos).`}
           </p>
         )}

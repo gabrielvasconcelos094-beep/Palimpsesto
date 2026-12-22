@@ -8,7 +8,7 @@ import { removeWithUndo } from '../../app/undo';
 import { toast } from '../../app/toast';
 import { CONFIDENCE_LABELS } from '../../domain/scales';
 import { CONFIDENCE, type Confidence, type Discovery } from '../../domain/schema';
-import { dayKey } from '../../domain/util';
+import { dayKey, plural } from '../../domain/util';
 import { AutoText, Empty, Field, fmtDate, Page, Section, Segmented, Sheet, useConfirm } from '../../ui/components';
 import { TagInput, TagList } from '../../ui/pickers';
 import { LAYER_AFTER_MS, useAutosave } from '../../ui/useAutosave';
@@ -81,7 +81,7 @@ export function DiscoveryList() {
               {(d.tags.length > 0 || d.revisions.length > 0) && (
                 <div className="row wrap" style={{ marginTop: 10 }}>
                   <TagList tags={d.tags} />
-                  {d.revisions.length > 0 && <span className="xs faint">{d.revisions.length} camada(s)</span>}
+                  {d.revisions.length > 0 && <span className="xs faint">{plural(d.revisions.length, 'camada', 'camadas')}</span>}
                 </div>
               )}
             </button>
@@ -200,6 +200,7 @@ function DiscoveryEditor() {
       <Page
         back="/mapa?t=descobertas"
         noNav
+        heading="Descoberta"
         kicker={`Registrada em ${fmtDate(saved.createdAt, { withYear: true })}`}
         actions={
           <>
@@ -306,6 +307,7 @@ function DiscoveryEditor() {
     <Page
       back="/mapa?t=descobertas"
       noNav
+      heading={saved ? 'Editar descoberta' : 'Nova descoberta'}
       kicker={saved ? `Registrada em ${fmtDate(saved.createdAt, { withYear: true })}` : 'Nova descoberta'}
       actions={
         saved && (

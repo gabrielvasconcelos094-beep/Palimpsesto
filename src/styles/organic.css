@@ -36,7 +36,7 @@
 :root[data-style='organic'] .decor {
   display: block;
   position: absolute;
-  right: -22px;
+  right: -18px;
   top: -52px;
   width: 140px;
   height: 108px;
@@ -180,6 +180,7 @@
   border-color: transparent;
   background: var(--surface);
 }
+:root[data-style='organic'] .chip[aria-checked='true'],
 :root[data-style='organic'] .chip[aria-pressed='true'] {
   background: var(--primary-fill);
 }
@@ -208,7 +209,9 @@
   background: var(--surface);
   border-radius: 20px 14px 20px 14px;
 }
+:root[data-style='organic'] .vscale button[aria-checked='true'],
 :root[data-style='organic'] .vscale button[aria-pressed='true'],
+:root[data-style='organic'] .scale button[aria-checked='true'],
 :root[data-style='organic'] .scale button[aria-pressed='true'] {
   background: var(--tint-2);
   border-color: var(--ink);

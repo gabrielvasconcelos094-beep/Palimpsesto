@@ -73,7 +73,7 @@ assert.equal(sched[0].body, 'Consulta de psiquiatria às 14:30 com Dra. Helena.'
 
 step('antes: resumo desde a última consulta, pauta filtrada, perguntas e pedidos');
 await page.getByText(/Desde a última consulta/).waitFor();
-await page.getByText(/6 registro\(s\) de humor/).waitFor();
+await page.getByText(/6 registros de humor/).waitFor();
 await page.getByText('Insônia desde a mudança de dose').waitFor();
 assert.equal(await page.getByText('Ansiedade no trabalho').count(), 0, 'assunto da psicologia não entra');
 await page.getByPlaceholder(/esse efeito colateral passa/).fill('Posso tomar à noite?');

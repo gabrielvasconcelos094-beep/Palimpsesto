@@ -7,7 +7,7 @@ import { inDays } from '../../../domain/filters';
 import { fmtDate, Section, Segmented } from '../../../ui/components';
 import { Evolution } from '../charts';
 import { COMPARE_MIN_DATES, COMPARE_MIN_RECORDS, compareIndex, fmtIndex, instability, MIN_RELEVANT_CHANGE, monthRange, stability, STABILITY_MIN_DATES, STABILITY_MIN_RECORDS, weekRange } from '../../../domain/valence';
-import { dayKey as dayKeyOf } from '../../../domain/util';
+import { dayKey as dayKeyOf, plural } from '../../../domain/util';
 import { MOOD_COLORS } from '../Trajectory';
 import { useTrajectory } from '../useTrajectory';
 import { pct, monthLabel, Note } from './shared';
@@ -60,19 +60,24 @@ export function EvolutionBody() {
   const stab = stability(t.entries);
   const inst = instability(t.entries);
   const byMonth = new Map<string, MoodEntry[]>();
-  t.entries.forEach((m) => byMonth.set(m.at.slice(0, 7), [...(byMonth.get(m.at.slice(0, 7)) ?? []), m]));
+  for (const m of t.entries) {
+    const l = byMonth.get(m.at.slice(0, 7));
+    if (l) l.push(m);
+    else byMonth.set(m.at.slice(0, 7), [m]);
+  }
   const monthStab = [...byMonth.entries()].sort((x, y) => x[0].localeCompare(y[0])).map(([month, l]) => ({ month, ...stability(l) }));
   const rangeText = (r: { from: string; to: string }) => `${fmtDate(r.from, { short: true })} a ${fmtDate(r.to, { short: true, withYear: true })}`;
+  const pts = Math.abs(cmp.delta ?? 0) < 2 ? 'ponto' : 'pontos';
   const verdictText =
     cmp.verdict === 'insufficient'
       ? `Ainda não dá para comparar com segurança: cada período precisa de pelo menos ${COMPARE_MIN_RECORDS} registros em ${COMPARE_MIN_DATES} datas diferentes.`
       : cmp.verdict === 'same'
         ? cmp.chance
-          ? `Sem diferença clara: os períodos diferem em ${fmtIndex(cmp.delta)} ponto(s), mas, com esta quantidade de datas, diferenças desse tamanho aparecem com frequência por puro acaso. Mais registros ajudam a distinguir.`
+          ? `Sem diferença clara: os períodos diferem em ${fmtIndex(cmp.delta)} ${pts}, mas, com esta quantidade de datas, diferenças desse tamanho aparecem com frequência por puro acaso. Mais registros ajudam a distinguir.`
           : `Sem mudança relevante: a diferença ficou abaixo de ${MIN_RELEVANT_CHANGE.toLocaleString('pt-BR')} ponto.`
         : cmp.verdict === 'up'
-          ? `O índice de B ficou ${fmtIndex(cmp.delta)} ponto(s) em relação a A — avaliações, em conjunto, mais agradáveis.`
-          : `O índice de B ficou ${fmtIndex(cmp.delta)} ponto(s) em relação a A — avaliações, em conjunto, menos agradáveis.`;
+          ? `O índice de B ficou ${fmtIndex(cmp.delta)} ${pts} em relação a A — avaliações, em conjunto, mais agradáveis.`
+          : `O índice de B ficou ${fmtIndex(cmp.delta)} ${pts} em relação a A — avaliações, em conjunto, menos agradáveis.`;
   return (
     <>
       <Section title="Ao longo do período">
@@ -136,7 +141,7 @@ export function EvolutionBody() {
                 {sm.shares.map((x, i) => (x ? <div key={i} style={{ width: `${x * 100}%`, background: MOOD_COLORS[i] }} /> : null))}
               </div>
               <p className="xs muted" style={{ margin: 0 }}>
-                {sm.records} registro(s) em {sm.dates} data(s)
+                {plural(sm.records, 'registro', 'registros')} em {plural(sm.dates, 'data', 'datas')}
                 {sm.records ? ` · ${pct(e.pleasant)} agradáveis · ${pct(e.unpleasant)} desagradáveis` : ''}
                 {e.lowEnergy !== null ? ` · ${pct(e.lowEnergy)} com baixa energia` : ''}
                 {e.topEmotions.length ? ` · mais frequentes: ${e.topEmotions.map((x) => emo.get(x.id)).join(', ')}` : ''}
@@ -146,7 +151,7 @@ export function EvolutionBody() {
           <div className={`notice ${cmp.verdict === 'insufficient' ? '' : 'calm'} small`} aria-live="polite">
             {cmp.delta !== null && cmp.verdict !== 'insufficient' && (
               <strong style={{ display: 'block', marginBottom: 2 }}>
-                Diferença observada: {fmtIndex(cmp.delta)} ponto(s) {cmp.verdict === 'up' ? '↑' : cmp.verdict === 'down' ? '↓' : '≈'}
+                Diferença observada: {fmtIndex(cmp.delta)} {pts} {cmp.verdict === 'up' ? '↑' : cmp.verdict === 'down' ? '↓' : '≈'}
               </strong>
             )}
             {verdictText}

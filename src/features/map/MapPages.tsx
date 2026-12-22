@@ -10,6 +10,7 @@ import { AutoText, Empty, Field, fmtDate, Layers, Page, Section, Segmented, Shee
 import { TagInput, TagList } from '../../ui/pickers';
 import { useAutosave, withLayer } from '../../ui/useAutosave';
 import { DiscoveryList } from './Discoveries';
+import { plural } from '../../domain/util';
 
 /* ------------------------------------------------------------------ */
 /* Mapa: fichas e descobertas                                          */
@@ -110,7 +111,7 @@ export function MapHome() {
           </div>
           {hiddenCount > 0 && (
             <button className="btn ghost" style={{ marginTop: 12 }} onClick={() => setShowHidden(!showHidden)}>
-              {showHidden ? 'Esconder fichas ocultas' : `Mostrar ${hiddenCount} ficha(s) oculta(s)`}
+              {showHidden ? 'Esconder fichas ocultas' : `Mostrar ${plural(hiddenCount, 'ficha oculta', 'fichas ocultas')}`}
             </button>
           )}
         </>
@@ -225,7 +226,7 @@ export function SectionPage() {
                   <p className="xs faint" style={{ margin: '10px 0 0' }}>
                     {a.unfinished ? 'Em aberto · ' : ''}
                     {fmtDate(a.updatedAt)}
-                    {a.layers.length ? ` · ${a.layers.length} camada(s) anterior(es)` : ''}
+                    {a.layers.length ? ` · ${plural(a.layers.length, 'camada anterior', 'camadas anteriores')}` : ''}
                   </p>
                 </button>
               );
@@ -287,7 +288,7 @@ export function SectionPage() {
         {hiddenQ.length > 0 && (
           <>
             <button className="btn ghost sm" style={{ marginTop: 8 }} onClick={() => setShowHiddenQ(!showHiddenQ)}>
-              {showHiddenQ ? 'Esconder' : 'Ver'} {hiddenQ.length} pergunta(s) oculta(s)
+              {showHiddenQ ? 'Esconder' : 'Ver'} {plural(hiddenQ.length, 'pergunta oculta', 'perguntas ocultas')}
             </button>
             {showHiddenQ && (
               <div className="list">
