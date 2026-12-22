@@ -4,7 +4,7 @@
  * - nada de sequência, meta ou culpa por não registrar.
  */
 import type { AppData, DeviceSettings } from './schema';
-import { dayKey } from './util';
+import { addDays, dayKey } from './util';
 import { monthRange } from './valence';
 
 export const BACKUP_MIN_NEW = 10;
@@ -37,6 +37,16 @@ export function backupDue(data: AppData, device: Pick<DeviceSettings, 'lastBacku
   if (all.length < BACKUP_MIN_NEW) return null;
   const first = all.reduce((a, e) => (e.createdAt < a ? e.createdAt : a), all[0].createdAt);
   return now.getTime() - new Date(first).getTime() >= BACKUP_FIRST_AFTER_DAYS * DAY ? { daysSince: null, fresh: all.length } : null;
+}
+
+/**
+ * Depois de importar um arquivo, os dados já existem fora do aparelho. Ao substituir, o arquivo É o
+ * último backup destes dados; ao mesclar pode haver registros só daqui, então apenas se dá um tempo.
+ */
+export function afterImport(mode: 'replace' | 'merge', exportedAt: string, now = new Date()): Partial<Pick<DeviceSettings, 'lastBackupAt' | 'backupSnoozedUntil'>> {
+  const t = new Date(exportedAt).getTime();
+  if (mode === 'replace' && Number.isFinite(t) && t <= now.getTime()) return { lastBackupAt: new Date(t).toISOString(), backupSnoozedUntil: null };
+  return { backupSnoozedUntil: dayKey(addDays(now, BACKUP_EVERY_DAYS)) };
 }
 
 export const REVIEW_PROMPT_DAYS = 7;

@@ -115,6 +115,7 @@ await page.getByLabel(/digite SUBSTITUIR/).fill('substituir');
 await page.getByRole('button', { name: 'Substituir dados' }).click();
 await page.getByRole('alertdialog').getByRole('button', { name: 'Substituir' }).click();
 await page.getByText(/Dados substituídos pelo conteúdo do arquivo/).waitFor();
+if (!(await page.evaluate(() => window.__pal.store.getState().device.lastBackupAt))) throw new Error('substituir deveria registrar a data do arquivo como último backup');
 const after = await data();
 assert.deepEqual(after.experiences, before.experiences);
 assert.deepEqual(after.answers, before.answers);

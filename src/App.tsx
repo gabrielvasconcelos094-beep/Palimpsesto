@@ -248,7 +248,7 @@ export function App() {
     void clearExportCache();
     void onReminderTap(
       (id) => navigate(`/guia/consulta/${id}`),
-      () => navigate('/?novo=humor'),
+      () => setWidgetAction('mood/new'), // mesmo caminho dos widgets: espera o desbloqueio
     );
   }, [st.ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const apptKey = remindersKey(st.data.appointments);

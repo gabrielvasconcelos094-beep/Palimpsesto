@@ -110,10 +110,13 @@ await page.getByText('+1 novo').waitFor();
 await page.getByRole('button', { name: 'Mesclar dados' }).click();
 await page.getByText(/Mesclagem concluída: 1 registro novo, 0 atualizados/).waitFor();
 assert.equal((await data()).moodEntries.length, beforeImport + 1);
+const snooze = () => page.evaluate(() => window.__pal.store.getState().device.backupSnoozedUntil);
+assert.match(await snooze(), /^\d{4}-\d{2}-\d{2}$/); // acabou de vir de um arquivo: sem aviso de backup
 await page.getByRole('button', { name: 'Desfazer esta importação' }).click();
 await page.getByRole('alertdialog').getByRole('button', { name: 'Desfazer' }).click();
 await page.getByText(/Importação desfeita/).waitFor();
 assert.equal((await data()).moodEntries.length, beforeImport);
+assert.equal(await snooze(), null);
 
 step('arquivo com registro inválido: erro em linguagem comum');
 const bad = JSON.parse(fs.readFileSync(bkPath, 'utf8'));

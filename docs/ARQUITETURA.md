@@ -1046,6 +1046,8 @@ Junta o que estava espalhado por telas diferentes. Decisões:
 de um registro desagradável nem em dia com pensamento registrado. Backup: 30 dias e 10 registros novos
 desde o último (ou uma semana de uso, se nunca houve); "Agora não" adia 14 dias. Convite para reler: do
 dia 1 ao 7, com 5 datas ou mais no mês anterior.
+Importar substituindo registra a data do arquivo como último backup; mesclar adia o aviso por 30 dias;
+desfazer a importação devolve o que valia antes.
 
 **Lembrete diário** (Ajustes → Diário): desligado por padrão, texto neutro. Em vez de uma repetição
 infinita, agendam-se 14 avisos avulsos a cada abertura; assim o de hoje sai quando já há registro e tudo

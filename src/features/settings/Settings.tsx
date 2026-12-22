@@ -89,7 +89,7 @@ function DailyReminderSheet({ open, onClose }: { open: boolean; onClose: () => v
           </p>
         )}
         {cfg.enabled && (
-          <Field label="Horário" help="Aproximado: o Android pode atrasar alguns minutos para poupar bateria.">
+          <Field label="Horário" help="Aproximado: para poupar bateria, o Android pode atrasar o aviso, às vezes bastante.">
             <input type="time" className="input" value={cfg.time} onChange={(e) => e.target.value && store.setDevice({ dailyReminder: { ...cfg, time: e.target.value } })} />
           </Field>
         )}

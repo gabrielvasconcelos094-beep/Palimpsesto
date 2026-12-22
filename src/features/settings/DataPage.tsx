@@ -10,7 +10,8 @@ import { buildMarkdown, MD_DATED_SECTIONS, MD_DEFAULT_SECTIONS, MD_PRIVATE_SECTI
 import { mergeData, replaceLoss, type DuplicateStrategy } from '../../data/merge';
 import { COLLECTION_LABELS } from '../../data/validate';
 import { periodPreset } from '../../domain/analytics';
-import { COLLECTIONS, SCHEMA_VERSION } from '../../domain/schema';
+import { afterImport } from '../../domain/nudges';
+import { COLLECTIONS, SCHEMA_VERSION, type DeviceSettings } from '../../domain/schema';
 import { dayKey } from '../../domain/util';
 import { useSharedFilters } from '../../app/filters';
 import { activeCount, contextFor, describeFilters, matchMood } from '../../domain/filters';
@@ -180,10 +181,12 @@ function ImportBackup() {
         });
         if (!ok) return;
         const undoKey = await store.replaceAll(s.res.data, `Antes de substituir pelos dados de ${s.name}`);
+        noteImport('replace', s.res.meta.exportedAt);
         setS({ step: 'done', message: 'Dados substituídos pelo conteúdo do arquivo.', undoKey });
       } else {
         const { data, report } = mergeData(store.getState().data, s.res.data, dup, { importPreferences: prefs });
         const undoKey = await store.replaceAll(data, `Antes de mesclar ${s.name}`);
+        noteImport('merge', s.res.meta.exportedAt);
         const parts = [pl(report.totalAdded, 'registro novo', 'registros novos'), pl(report.totalUpdated, 'atualizado', 'atualizados')];
         if (report.themes) parts.push(pl(report.themes, 'tema personalizado', 'temas personalizados'));
         if (report.totalKept) parts.push(`${pl(report.totalKept, 'mantido', 'mantidos')} como estava${report.totalKept === 1 ? '' : 'm'} neste aparelho`);
@@ -194,10 +197,19 @@ function ImportBackup() {
     }
   };
 
+  // O aviso de backup leva em conta o arquivo importado; desfazer devolve o que valia antes.
+  const beforeImport = useRef<Partial<DeviceSettings> | null>(null);
+  const noteImport = (m: 'replace' | 'merge', exportedAt: string) => {
+    const { lastBackupAt, backupSnoozedUntil } = store.getState().device;
+    beforeImport.current = { lastBackupAt, backupSnoozedUntil };
+    store.setDevice(afterImport(m, exportedAt));
+  };
+
   const undo = async (key: string) => {
     if (!(await ask({ title: 'Desfazer a importação?', body: 'Os dados voltam a ser exatamente como estavam antes de importar. O estado atual também fica guardado como cópia de segurança.', confirm: 'Desfazer' }))) return;
     try {
       await store.restoreSafetyCopy(key);
+      if (beforeImport.current) store.setDevice(beforeImport.current);
       setS({ step: 'done', message: 'Importação desfeita: os dados voltaram a ser como antes.' });
     } catch (e: any) {
       toast(`Não foi possível desfazer: ${e?.message ?? e}. A cópia continua em “Cópias de segurança”.`, 6000);

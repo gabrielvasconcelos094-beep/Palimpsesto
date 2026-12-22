@@ -6,7 +6,7 @@ import { buildMarkdown } from '../src/data/markdown';
 import { mergeData } from '../src/data/merge';
 import { migrate } from '../src/data/migrations';
 import { parseAppData } from '../src/data/validate';
-import { backupDue, DAILY_AHEAD, DAILY_BASE, dailyPlan, reviewPrompt } from '../src/domain/nudges';
+import { afterImport, backupDue, DAILY_AHEAD, DAILY_BASE, dailyPlan, reviewPrompt } from '../src/domain/nudges';
 import { buildReview, findReview, reviewRange, shiftReview, spaced } from '../src/domain/review';
 import { CollectionSchemas, DeviceSettingsSchema, type AppData } from '../src/domain/schema';
 import { searchAll } from '../src/domain/search';
@@ -132,6 +132,23 @@ describe('1.19 — aviso de backup', () => {
     expect(backupDue(base({ moodEntries: many(50, '2026-10-01T10:00:00.000Z') }), device({ lastBackupAt: last }), now)).toBeNull();
     expect(backupDue(data, device({ lastBackupAt: last, backupSnoozedUntil: '2026-12-21' }), now)).toBeNull();
     expect(backupDue(data, device({ lastBackupAt: last, backupSnoozedUntil: '2026-12-20' }), now)).not.toBeNull();
+  });
+});
+
+describe('1.19 — depois de importar', () => {
+  const now = new Date(2026, 11, 20, 12);
+  const old = base({ moodEntries: many(50, '2026-10-01T10:00:00.000Z') });
+  it('restaurar num celular novo não gera aviso de que falta backup', () => {
+    expect(backupDue(old, device(), now)).not.toBeNull();
+    const replaced = device(afterImport('replace', '2026-11-01T10:00:00.000Z', now));
+    expect(replaced.lastBackupAt).toBe('2026-11-01T10:00:00.000Z');
+    expect(backupDue(old, replaced, now)).toBeNull();
+    // Registros novos depois do arquivo voltam a contar.
+    expect(backupDue(base({ moodEntries: [...old.moodEntries, ...many(10, '2026-12-19T10:00:00.000Z')] }), replaced, now)).toMatchObject({ fresh: 10 });
+  });
+  it('mesclar só adia; data ausente, inválida ou no futuro não vira "último backup"', () => {
+    for (const x of [afterImport('merge', '2026-11-01T10:00:00.000Z', now), afterImport('replace', '', now), afterImport('replace', '2027-05-01T00:00:00.000Z', now)])
+      expect(x).toEqual({ backupSnoozedUntil: '2027-01-19' });
   });
 });
 

@@ -337,11 +337,11 @@ function QuietNudge({ now }: { now: Date }) {
         {due ? <HardDriveDownload size={18} strokeWidth={1.8} /> : <BookOpenText size={18} strokeWidth={1.8} />}
       </span>
       <div className="grow">
-        <div className="title">{due ? 'Seus registros só existem neste aparelho' : `${name.replace(/^./, (c) => c.toUpperCase())} terminou`}</div>
+        <div className="title">{due ? (due.daysSince === null ? 'Ainda não há backup deste aparelho' : 'Faz tempo que não há backup') : `${name.replace(/^./, (c) => c.toUpperCase())} terminou`}</div>
         <p className="small muted" style={{ margin: '4px 0 0' }}>
           {due
             ? due.daysSince === null
-              ? 'Se o celular se perder, eles se perdem junto. Um backup leva um minuto.'
+              ? 'Se o celular se perder, o que você registrou aqui pode se perder junto. Um backup leva um minuto.'
               : `O último backup tem ${due.daysSince} dias; depois dele vieram ${plural(due.fresh, 'registro', 'registros')}.`
             : 'Quer reler o mês pelas coisas que você escreveu?'}
         </p>
