@@ -4,7 +4,10 @@ android {
     namespace = "app.palimpsesto"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "app.palimpsesto"
+        // Identidade desde a 1.20: a chave da anterior (app.palimpsesto) se perdeu, então o Android não
+        // aceitaria uma atualização por cima. Com outra identidade, instala ao lado e os dados antigos
+        // ficam intactos até a pessoa conferir o backup importado. Ver docs/ARQUITETURA.md §27.
+        applicationId "app.palimpsesto.diario"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 23

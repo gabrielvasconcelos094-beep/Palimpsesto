@@ -237,6 +237,35 @@ cases.push(async () => {
   ok('voltar depressa não devolve ao rascunho');
 });
 
+/* 11. Boas-vindas → "Já tenho um backup": num app vazio, tudo vem para cá sem perguntas extras. */
+cases.push(async () => {
+  const a = await open();
+  await add(a.p, 'moodEntries', { at: `${day(-2)}T10:00:00`, valence: 1, note: 'veio do outro app' });
+  await a.p.evaluate(() => window.__pal.store.setPreferences({ themeId: 'lavanda' }));
+  await go(a.p, '#/ajustes/dados');
+  await a.p.getByRole('switch', { name: /Proteger com senha/ }).click();
+  await a.p.getByRole('button', { name: /Exportar/ }).first().click();
+  await until(() => a.device.shares.length === 1, 'exportar');
+  const [, text] = [...a.device.files].find(([k]) => k.includes('exports/'));
+
+  const b = await open();
+  await b.p.evaluate(() => window.__pal.store.setDevice({ onboardingDone: false }));
+  await b.p.getByRole('button', { name: 'Já tenho um backup' }).click();
+  const [chooser] = await Promise.all([b.p.waitForEvent('filechooser'), b.p.getByRole('button', { name: 'Escolher arquivo' }).click()]);
+  await chooser.setFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+  await b.p.getByRole('button', { name: 'Trazer meus dados' }).click();
+  const done = b.p.getByText(/Seus dados chegaram: 1 registro de humor/);
+  await done.waitFor();
+  await until(async () => {
+    const r = await done.boundingBox();
+    return r && r.y > 0 && r.y + r.height < 851;
+  }, 'a confirmação ficar à vista');
+  const d = await b.p.evaluate(() => window.__pal.store.getState().data);
+  assert.equal(d.moodEntries[0].note, 'veio do outro app');
+  assert.equal(d.preferences.themeId, 'lavanda');
+  ok('trazer o backup desde as boas-vindas');
+});
+
 // Cada caso tem o próprio aparelho; três por vez.
 const run = async () => {
   for (let c; (c = cases.shift()); ) await c();

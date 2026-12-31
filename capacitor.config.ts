@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'app.palimpsesto',
+  appId: 'app.palimpsesto.diario',
   appName: 'Palimpsesto',
   webDir: 'dist',
   android: {

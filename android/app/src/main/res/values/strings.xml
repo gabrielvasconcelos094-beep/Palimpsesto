@@ -2,8 +2,8 @@
 <resources>
     <string name="app_name">Palimpsesto</string>
     <string name="title_activity_main">Palimpsesto</string>
-    <string name="package_name">app.palimpsesto</string>
-    <string name="custom_url_scheme">app.palimpsesto</string>
+    <string name="package_name">app.palimpsesto.diario</string>
+    <string name="custom_url_scheme">app.palimpsesto.diario</string>
     <string name="widget_mood_name">Palimpsesto · Humor</string>
     <string name="widget_mood_description">Cinco símbolos para registrar como você está com um toque.</string>
     <string name="widget_plant_name">Palimpsesto · Planta do dia</string>

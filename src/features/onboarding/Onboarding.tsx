@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Upload } from 'lucide-react';
+import { navigate } from '../../app/router';
 import { store, usePrefs } from '../../app/store';
 import { useSystemDark } from '../../app/theme';
 import { PRESET_THEMES } from '../../theme/presets';
@@ -30,6 +32,16 @@ export function Onboarding() {
               Registre como se sente, guarde o que descobre sobre si, reúna o que ajuda e o que pesa, e consulte tudo isso quando precisar. Use quando quiser: não há sequências, metas
               ou cobranças.
             </p>
+            <button
+              className="btn secondary"
+              style={{ alignSelf: 'flex-start' }}
+              onClick={() => {
+                finish();
+                navigate('/ajustes/dados?secao=importar');
+              }}
+            >
+              <Upload size={16} /> Já tenho um backup
+            </button>
           </>
         )}
         {step === 1 && (

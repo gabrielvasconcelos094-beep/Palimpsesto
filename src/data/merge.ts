@@ -120,3 +120,6 @@ export function replaceLoss(current: AppData, incoming: AppData): ReplaceLoss {
   }
   return out;
 }
+
+/** Nada escrito pela pessoa ainda (só o conteúdo que vem com o app). */
+export const isFresh = (data: AppData) => data.preferences.customThemes.length === 0 && COLLECTIONS.every((c) => ((data as any)[c] as any[]).every(isBuiltIn));

@@ -7,7 +7,7 @@ import { toast } from '../../app/toast';
 import { exportBackupText, inspectBackup, type BackupInspection } from '../../data/backup';
 import { eventsCsv, experiencesCsv, moodCsv, sleepCsv } from '../../data/csv';
 import { buildMarkdown, MD_DATED_SECTIONS, MD_DEFAULT_SECTIONS, MD_PRIVATE_SECTIONS, MD_SECTIONS, type MdSection } from '../../data/markdown';
-import { mergeData, replaceLoss, type DuplicateStrategy } from '../../data/merge';
+import { isFresh, mergeData, replaceLoss, type DuplicateStrategy } from '../../data/merge';
 import { COLLECTION_LABELS } from '../../data/validate';
 import { periodPreset } from '../../domain/analytics';
 import { afterImport } from '../../domain/nudges';
@@ -26,15 +26,19 @@ export function DataPage() {
   const st = useStoreState();
   const route = useRoute();
   const reportRef = useRef<HTMLDivElement>(null);
+  const importRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (route.query.get('secao') === 'relatorio') setTimeout(() => reportRef.current?.scrollIntoView({ behavior: 'smooth' }), 250);
+    if (route.query.get('secao') === 'importar') setTimeout(() => importRef.current?.scrollIntoView(), 50);
   }, [route.query]);
   useEffect(() => () => void clearExportCache(), []);
 
   return (
     <Page back="/ajustes" noNav title="Seus dados" ghost="arquivo" subtitle="Tudo fica neste aparelho. Aqui você leva seus dados para onde quiser.">
       <ExportBackup lastBackupAt={st.device.lastBackupAt} />
-      <ImportBackup />
+      <div ref={importRef}>
+        <ImportBackup />
+      </div>
       <MarkdownExport />
       <CsvExport />
       <div ref={reportRef}>
@@ -123,10 +127,17 @@ function ImportBackup() {
   const [s, setS] = useState<ImportState>({ step: 'idle' });
   const [pw, setPw] = useState('');
   const [mode, setMode] = useState<'merge' | 'replace'>('merge');
+  // Aparelho sem nada escrito: não há o que mesclar nem o que perder, basta trazer tudo.
+  const [fresh, setFresh] = useState(false);
   const [dup, setDup] = useState<DuplicateStrategy>('newest');
   const [prefs, setPrefs] = useState(false);
   const [confirmText, setConfirmText] = useState('');
   const { ask, node } = useConfirm();
+  // Ao terminar, o cartão encolhe: sem isto a confirmação ficaria acima da tela.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (s.step === 'done') box.current?.scrollIntoView({ block: 'center' });
+  }, [s]);
 
   const inspect = async (name: string, text: string, password?: string) => {
     setS({ step: 'checking' });
@@ -137,7 +148,9 @@ function ImportBackup() {
       return setS({ step: 'error', name, error: res.error, details: res.details });
     }
     setPw('');
-    setMode('merge');
+    const fresh = isFresh(store.getState().data);
+    setFresh(fresh);
+    setMode(fresh ? 'replace' : 'merge');
     setConfirmText('');
     setS({ step: 'ready', name, res });
   };
@@ -169,7 +182,7 @@ function ImportBackup() {
     if (s.step !== 'ready') return;
     try {
       if (mode === 'replace') {
-        const ok = await ask({
+        const ok = fresh || await ask({
           title: 'Substituir todos os dados?',
           body:
             (loss && loss.totalMissing + loss.totalNewerHere > 0
@@ -182,7 +195,15 @@ function ImportBackup() {
         if (!ok) return;
         const undoKey = await store.replaceAll(s.res.data, `Antes de substituir pelos dados de ${s.name}`);
         noteImport('replace', s.res.meta.exportedAt);
-        setS({ step: 'done', message: 'Dados substituídos pelo conteúdo do arquivo.', undoKey });
+        setS(
+          fresh
+            ? {
+                step: 'done',
+                message: `Seus dados chegaram: ${pl(s.res.counts.moodEntries, 'registro de humor', 'registros de humor')} e todo o resto do arquivo.`,
+                notes: ['PIN, lembrete diário e widgets são de cada aparelho: não vêm no backup e precisam ser ligados de novo aqui.'],
+              }
+            : { step: 'done', message: 'Dados substituídos pelo conteúdo do arquivo.', undoKey },
+        );
       } else {
         const { data, report } = mergeData(store.getState().data, s.res.data, dup, { importPreferences: prefs });
         const undoKey = await store.replaceAll(data, `Antes de mesclar ${s.name}`);
@@ -218,7 +239,7 @@ function ImportBackup() {
 
   return (
     <Section title="Importar backup" kicker="Restaurar ou mesclar">
-      <div className="card stack lg">
+      <div className="card stack lg" ref={box}>
         {s.step === 'idle' || s.step === 'done' ? (
           <>
             {s.step === 'done' && (
@@ -333,6 +354,7 @@ function ImportBackup() {
                 {n}
               </p>
             ))}
+            {!fresh && (
             <Field label="Como importar">
               <Segmented
                 value={mode}
@@ -343,7 +365,12 @@ function ImportBackup() {
                 ]}
               />
             </Field>
-            {mode === 'merge' ? (
+            )}
+            {fresh ? (
+              <p className="small muted" style={{ margin: 0 }}>
+                Este aplicativo ainda está vazio. Tudo o que está no arquivo vem para cá, inclusive o tema e os nomes da escala.
+              </p>
+            ) : mode === 'merge' ? (
               <>
                 <p className="small muted" style={{ margin: 0 }}>
                   Registros novos são acrescentados e nada deste aparelho é apagado. Quando o mesmo registro existe nos dois lados (mesmo identificador) e eles diferem:
@@ -421,11 +448,11 @@ function ImportBackup() {
                 Cancelar
               </button>
               <button
-                className={`btn ${mode === 'replace' ? 'danger' : 'primary'} grow`}
-                disabled={mode === 'replace' ? confirmText.trim().toUpperCase() !== 'SUBSTITUIR' : nothingToMerge}
+                className={`btn ${mode === 'replace' && !fresh ? 'danger' : 'primary'} grow`}
+                disabled={fresh ? false : mode === 'replace' ? confirmText.trim().toUpperCase() !== 'SUBSTITUIR' : nothingToMerge}
                 onClick={apply}
               >
-                {mode === 'replace' ? 'Substituir dados' : 'Mesclar dados'}
+                {fresh ? 'Trazer meus dados' : mode === 'replace' ? 'Substituir dados' : 'Mesclar dados'}
               </button>
             </div>
           </>

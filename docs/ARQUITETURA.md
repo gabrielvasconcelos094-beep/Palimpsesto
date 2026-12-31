@@ -1100,4 +1100,11 @@ avisos usam `isExactNotification: false`: podem atrasar.
 
 Os campos novos são opcionais, com valor padrão: o esquema continua o 7.
 
+**Nova identidade do app.** A chave de assinatura das versões até a 1.19 se perdeu com o ambiente onde
+estava, e o Android só aceita atualização por cima com a mesma chave. Em vez de pedir para desinstalar
+primeiro (o que apagaria os dados antes de conferir o backup), o app passou a ser
+`app.palimpsesto.diario`, com chave nova: instala ao lado do antigo, que só sai depois da conferência. O
+`namespace` Java continua `app.palimpsesto`. As boas-vindas ganharam "Já tenho um backup" e, num app
+vazio (`isFresh`), importar é um toque só.
+
 **Não verificado em aparelho:** entrega real das notificações e o atraso em cada fabricante.

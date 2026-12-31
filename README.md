@@ -12,11 +12,14 @@ acompanhamento psicológico ou psiquiátrico.
 
 ## Instalar
 
-O último APK assinado é [`release/Palimpsesto-1.19.0.apk`](release/) — nele os lembretes não funcionam
-(corrigido no código da 1.20.0, que ainda espera a chave de assinatura). No Android:
+O APK pronto está em [`release/Palimpsesto-1.20.0.apk`](release/). No Android:
 copie o arquivo para o aparelho, abra-o e permita "instalar apps desconhecidos" para o
 gerenciador de arquivos quando pedido. Requer Android 7.0 ou superior.
 
+> **Vindo da 1.19 ou anterior:** a 1.20 tem outra identidade (a chave antiga se perdeu) e instala ao
+> lado da anterior. Exporte um backup completo no app antigo, toque em "Já tenho um backup" no novo e
+> só desinstale o antigo depois de conferir.
+>
 > **Atualizações:** para instalar uma versão nova *por cima* (mantendo os dados), ela precisa
 > ser assinada com a mesma chave. Se isso não for possível, exporte um backup antes,
 > desinstale, instale a nova versão e importe o backup.
@@ -99,7 +102,7 @@ Capturas de tela: `npx vite --port 5179 & node e2e/screens.mjs <tema> <light|dar
 Testes de interface: `npx vite --port 5179 &` e `bash e2e/all.sh` (todas as suítes, quatro por vez; `JOBS=2` em máquinas menores).
 Testes nativos dos widgets (precisam de um dispositivo ou emulador):
 `cd android && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest`, instale os dois APKs e rode
-`adb shell am instrument -w -e class app.palimpsesto.WidgetRenderTest app.palimpsesto.test/androidx.test.runner.AndroidJUnitRunner`.
+`adb shell am instrument -w -e class app.palimpsesto.WidgetRenderTest app.palimpsesto.diario.teste.test/androidx.test.runner.AndroidJUnitRunner`.
 Recursos padrão e pré-visualizações dos widgets: `node scripts/widgets-assets.mjs`.
 Regressão do estilo minimalista: `BASE=<url> node e2e/style-snapshot.mjs saida.json` na versão
 anterior e na atual, e compare os arquivos.
