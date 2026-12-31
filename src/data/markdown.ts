@@ -143,6 +143,8 @@ export function buildMarkdown(data: AppData, o: MarkdownOptions): string {
   const emo = new Map(data.emotions.map((e) => [e.id, e.label]));
   const items = new Map(data.repertoire.map((i) => [i.id, i.name]));
   const people = new Map(data.people.map((p) => [p.id, p.name]));
+  /** Nomes do Círculo só saem se a pessoa marcou essa parte na exportação. */
+  const withPeople = (ids: string[] = []) => (has('people') ? mdInline(ids.map((id) => people.get(id)).filter(Boolean).join(', ')) : '');
   const day = (at: string) => at.slice(0, 10);
   const now = o.now ?? new Date();
   const nowDay = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -190,10 +192,8 @@ export function buildMarkdown(data: AppData, o: MarkdownOptions): string {
         if (m.tags.length) meta.push(`Contexto: ${mdInline(m.tags.join(', '))}`);
         const acts = m.itemIds.map((id) => items.get(id)).filter(Boolean) as string[];
         if (acts.length) meta.push(`O que fiz: ${mdInline(acts.join(', '))}`);
-        if (has('people')) {
-          const ps = (m.personIds ?? []).map((id) => people.get(id)).filter(Boolean) as string[];
-          if (ps.length) meta.push(`Com: ${mdInline(ps.join(', '))}`);
-        }
+        const ps = withPeople(m.personIds);
+        if (ps) meta.push(`Com: ${ps}`);
         const ind = INDICATOR_KEYS.filter((k) => m.indicators[k]).map((k) => `${INDICATORS[k].label.toLowerCase()}: ${(INDICATORS[k].levels[m.indicators[k]! - 1] ?? String(m.indicators[k])).toLowerCase()}`);
         if (ind.length) meta.push(`Indicadores: ${ind.join(', ')}`);
         for (const x of meta) push(`  ${x}  `);
@@ -234,6 +234,8 @@ export function buildMarkdown(data: AppData, o: MarkdownOptions): string {
       if (x.feelingAfter !== null) push(`**Depois:** ${mdInline(valenceLabel(x.feelingAfter, prefs.valenceLabels))}`, '');
       field('Como fiquei depois', x.howIFeltAfter);
       field('O que aprendi', x.learned);
+      const ps = withPeople(x.personIds);
+      if (ps) push(`**Com:** ${ps}`, '');
       if (x.tags.length) push(`**Contexto:** ${mdInline(x.tags.join(', '))}`, '');
     }
   }
@@ -247,6 +249,8 @@ export function buildMarkdown(data: AppData, o: MarkdownOptions): string {
     if (!list.length) push('_Nenhum acontecimento no período._', '');
     for (const e of list) {
       push(`- **${mdInline(e.title)}** · ${EVENT_LABELS[e.category].toLowerCase()} · ${mdDay(e.date)}${e.endDate ? ` a ${mdDay(e.endDate)}` : ''}`);
+      const ps = withPeople(e.personIds);
+      if (ps) push(`  Com: ${ps}`);
       if (e.description.trim()) push('', mdBlock(e.description, '  '));
       push('');
     }

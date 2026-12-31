@@ -143,6 +143,8 @@ export const ExperienceSchema = z.looseObject({
   howIFeltAfter: text().default(''),
   learned: text().default(''),
   tags,
+  /** Pessoas do Círculo que fizeram parte (1.20). */
+  personIds: z.array(id).max(30).default([]),
   /** Situação especial à qual esta experiência pertence (opcional). */
   situationId: id.nullable().default(null),
 });
@@ -295,6 +297,8 @@ export const LifeEventSchema = z.looseObject({
   /** Fim, para acontecimentos que duram um período. */
   endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null),
   category: z.enum(EVENT_CATEGORIES).default('outro'),
+  /** Pessoas do Círculo que fizeram parte (1.20). */
+  personIds: z.array(id).max(30).default([]),
   tags,
 });
 export type LifeEvent = Known<z.infer<typeof LifeEventSchema>>;
@@ -336,6 +340,8 @@ export const LetterSchema = z.looseObject({
   /** Se lacrada, o conteúdo fica oculto até openAt. */
   sealed: z.boolean().default(false),
   openedAt: iso.nullable().default(null),
+  /** Avisar no dia (1.20): notificação local, com texto neutro. */
+  remind: z.boolean().default(false),
   situationId: id.nullable().default(null),
   tags,
 });

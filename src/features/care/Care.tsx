@@ -50,6 +50,10 @@ import { AutoText, Field, fmtDate, Page, Section, Segmented, useConfirm } from '
 export function CareTab() {
   // PDFs gerados aqui não ficam no cache depois que você sai da tela.
   useEffect(() => () => void clearExportCache(), []);
+  const goTo = useRoute().query.get('ir');
+  useEffect(() => {
+    if (goTo) document.getElementById(`c-${goTo}`)?.scrollIntoView({ block: 'start' });
+  }, [goTo]);
   const data = useData();
   const today = dayKey(new Date());
   const plan = data.safetyPlans[0];
@@ -57,7 +61,7 @@ export function CareTab() {
   return (
     <div style={{ marginTop: 16 }}>
       <p className="small muted" style={{ marginTop: 0 }}>
-        Para levar às consultas o que você observou — e para cuidar de si quando o dia pesar. Tudo opcional; lembretes só quando você pedir, por consulta.
+        Para levar às consultas o que você observou — e para cuidar de si quando o dia pesar. Tudo opcional; lembretes só quando você pedir.
       </p>
       <nav className="chips jump" aria-label="Ir para">
         {(

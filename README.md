@@ -12,13 +12,17 @@ acompanhamento psicológico ou psiquiátrico.
 
 ## Instalar
 
-O APK pronto está em [`release/Palimpsesto-1.19.0.apk`](release/). No Android:
+O último APK assinado é [`release/Palimpsesto-1.19.0.apk`](release/) — nele os lembretes não funcionam
+(corrigido no código da 1.20.0, que ainda espera a chave de assinatura). No Android:
 copie o arquivo para o aparelho, abra-o e permita "instalar apps desconhecidos" para o
 gerenciador de arquivos quando pedido. Requer Android 7.0 ou superior.
 
 > **Atualizações:** para instalar uma versão nova *por cima* (mantendo os dados), ela precisa
 > ser assinada com a mesma chave. Se isso não for possível, exporte um backup antes,
 > desinstale, instale a nova versão e importe o backup.
+
+> **Versão de teste:** `./gradlew :app:assembleDebug` gera o "Palimpsesto teste", que instala ao lado
+> do app, com dados separados.
 
 ## O que o app faz
 
@@ -59,7 +63,7 @@ Requisitos: Node 20+; para o APK, JDK 21 e Android SDK (plataforma 36, build-too
 ```bash
 npm install
 npm run dev          # app no navegador (http://localhost:5173), dados no IndexedDB
-npm test             # 279 testes (Vitest)
+npm test             # 285 testes (Vitest)
 npm run typecheck
 npm run lint         # oxlint
 npm run check        # tipos + lint + testes (o mesmo que o CI)

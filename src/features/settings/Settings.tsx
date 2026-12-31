@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BellRing, Database, Eye, EyeOff, Heart, Info, Lock, Palette, Pencil, SlidersHorizontal, Tags, Trash2, Type } from 'lucide-react';
 import { navigate } from '../../app/router';
 import { store, useData, useStoreState } from '../../app/store';
@@ -13,7 +13,8 @@ import { EnergyBars, ValenceMark } from '../../ui/pickers';
 import { MoodSymbol, SYMBOL_SETS } from '../../ui/symbols';
 import { valenceLabel as vLabel } from '../../domain/scales';
 import { plural } from '../../domain/util';
-import { DAILY_TEXT, notificationPermission } from '../../platform/reminders';
+import { DAILY_TEXT } from '../../platform/reminders';
+import { isBlocked, PermissionNeeded, requestNotifications, useNotificationPermission } from '../../ui/NotificationPermission';
 
 export function SettingsHome() {
   const st = useStoreState();
@@ -68,26 +69,24 @@ export function SettingsHome() {
 /** Um lembrete por dia, só se a pessoa pedir: sem sequência, sem cobrança e com texto neutro. */
 function DailyReminderSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const cfg = useStoreState().device.dailyReminder;
-  const [denied, setDenied] = useState(false);
+  const perm = useNotificationPermission();
+  // Pediu para ligar, mas o Android recusou: se a permissão vier depois, liga sozinho.
+  const [wanted, setWanted] = useState(false);
+  const save = (p: Partial<typeof cfg>) => store.setDevice({ dailyReminder: { ...store.getState().device.dailyReminder, ...p } });
   const toggle = async (enabled: boolean) => {
-    if (enabled) {
-      const p = await notificationPermission(true);
-      setDenied(p === 'denied');
-      if (p === 'denied') return; // ligado sem permissão seria uma promessa vazia
-    }
-    store.setDevice({ dailyReminder: { ...cfg, enabled } });
+    setWanted(enabled);
+    if (!enabled || (await requestNotifications())) save({ enabled });
   };
+  useEffect(() => {
+    if (wanted && perm === 'granted') save({ enabled: true });
+  }, [wanted, perm]);
   return (
     <Sheet open={open} onClose={onClose} title="Lembrete diário">
       <div className="stack lg">
         <div className="list">
           <Toggle label="Lembrar uma vez por dia" help="Se você já tiver registrado o humor, o daquele dia não toca." checked={cfg.enabled} onChange={(v) => void toggle(v)} />
         </div>
-        {denied && (
-          <p className="notice small" role="alert">
-            O Android não permitiu notificações. Ative em Configurações → Apps → Palimpsesto → Notificações e tente de novo.
-          </p>
-        )}
+        {isBlocked(perm) && (cfg.enabled || (wanted && perm === 'denied')) && <PermissionNeeded />}
         {cfg.enabled && (
           <Field label="Horário" help="Aproximado: para poupar bateria, o Android pode atrasar o aviso, às vezes bastante.">
             <input type="time" className="input" value={cfg.time} onChange={(e) => e.target.value && store.setDevice({ dailyReminder: { ...cfg, time: e.target.value } })} />

@@ -184,8 +184,10 @@ export function repairIntegrity(input: AppData): { data: AppData; report: Integr
   data.experiences = data.experiences.map((x: any) => ({
     ...x,
     emotionIds: keep(emo)(x.emotionIds),
+    personIds: keep(people)(x.personIds ?? []),
     situationId: nullIfMissing(sits, x.situationId),
   }));
+  data.events = data.events.map((e: any) => ({ ...e, personIds: keep(people)(e.personIds ?? []) }));
   const usesBefore = data.uses.length;
   data.uses = data.uses
     .filter((u: any) => items.has(u.itemId))

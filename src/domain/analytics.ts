@@ -389,7 +389,7 @@ export function mostUsedItems(data: AppData, p?: Period) {
 /* ------------------------------------------------------------------------ */
 
 export interface Resurface {
-  kind: 'answer' | 'experience' | 'discovery' | 'note';
+  kind: 'answer' | 'experience' | 'discovery' | 'note' | 'review';
   id: string;
   at: string;
   title: string;
@@ -416,6 +416,9 @@ export function pickResurface(data: AppData, now = new Date(), rand: () => numbe
       pool.push({ kind: 'discovery', id: d.id, at: d.at, title: d.title, excerpt: d.description });
   for (const n of data.notes)
     if (n.createdAt < cutoff) pool.push({ kind: 'note', id: n.id, at: n.createdAt, title: 'Nota do mapa', excerpt: n.text });
+  for (const r of data.reviews)
+    if (r.updatedAt < cutoff && r.text.trim())
+      pool.push({ kind: 'review', id: r.id, at: r.updatedAt, title: r.kind === 'month' ? 'O que você quis lembrar de um mês' : 'O que você quis lembrar de uma semana', excerpt: r.text });
   if (!pool.length) return null;
   const md = (iso: string) => {
     const d = new Date(iso);

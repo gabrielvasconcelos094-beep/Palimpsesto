@@ -117,7 +117,7 @@ export function Today() {
   const layer = useMemo(
     () => (data.preferences.resurfacing ? pickResurface(data, now, seededRandom(todayKey)) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data.answers, data.experiences, data.discoveries, data.notes, todayKey, data.preferences.resurfacing],
+    [data.answers, data.experiences, data.discoveries, data.notes, data.reviews, todayKey, data.preferences.resurfacing],
   );
   const question = useMemo(() => dailyQuestion(data, todayKey), [data.questions, data.answers, data.sections, todayKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -128,6 +128,10 @@ export function Today() {
       if (a) navigate(`/mapa/pergunta/${a.questionId}`);
     } else if (layer.kind === 'experience') navigate(`/diario/experiencia/${layer.id}`);
     else if (layer.kind === 'discovery') navigate(`/mapa/descoberta/${layer.id}`);
+    else if (layer.kind === 'review') {
+      const r = data.reviews.find((x) => x.id === layer.id);
+      if (r) navigate(`/trajetoria/releitura?k=${r.kind}&d=${r.start}`);
+    }
     else {
       const n = data.notes.find((x) => x.id === layer.id);
       if (n) navigate(`/mapa/ficha/${n.sectionId}`);

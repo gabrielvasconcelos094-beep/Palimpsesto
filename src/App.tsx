@@ -14,9 +14,10 @@ import { HardMomentProvider } from './features/care/HardMoment';
 import { exitApp, onAppPause, onAppResume, onBackButton } from './platform/lifecycle';
 import { clearExportCache, setPrivacyScreen } from './platform/native';
 import { syncToday, syncWidgets, todayPlant, widgetAppearanceKey, Widgets } from './platform/widgets';
-import { dailyPlan } from './domain/nudges';
+import { useNotificationPermission } from './ui/NotificationPermission';
+import { dailyPlan, letterPlan } from './domain/nudges';
 import { dayKey } from './domain/util';
-import { onReminderTap, remindersKey, syncAllReminders, syncDaily } from './platform/reminders';
+import { onReminderTap, remindersKey, syncAllReminders, syncNotices } from './platform/reminders';
 import { routeForWidgetAction } from './app/widgetActions';
 import { Today } from './features/today/Today';
 import { Journal } from './features/journal/Journal';
@@ -246,11 +247,14 @@ export function App() {
     remindersOnce.current = true;
     // Arquivos exportados (backups, PDFs) de uma sessão anterior não ficam no cache.
     void clearExportCache();
-    void onReminderTap(
-      (id) => navigate(`/guia/consulta/${id}`),
-      () => setWidgetAction('mood/new'), // mesmo caminho dos widgets: espera o desbloqueio
-    );
+    void onReminderTap({
+      appointment: (id) => navigate(`/guia/consulta/${id}`),
+      letter: (id) => navigate(`/guia/carta/${id}`),
+      daily: () => setWidgetAction('mood/new'), // mesmo caminho dos widgets: espera o desbloqueio
+    });
   }, [st.ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Permissão dada (ou retirada) nas configurações do Android com o app aberto: agenda de novo.
+  const perm = useNotificationPermission();
   const apptKey = remindersKey(st.data.appointments);
   const apptRef = useRef(st.data.appointments);
   apptRef.current = st.data.appointments;
@@ -258,16 +262,25 @@ export function App() {
     if (!st.ready) return;
     const t = setTimeout(() => void syncAllReminders(apptRef.current), 400);
     return () => clearTimeout(t);
-  }, [st.ready, apptKey]);
+  }, [st.ready, apptKey, perm]);
 
   // Lembrete diário (opcional): os próximos dias, sem o de hoje se já houver registro.
   const daily = st.device.dailyReminder;
   const loggedToday = st.ready && st.data.moodEntries.some((m) => m.at.startsWith(dayTick));
   useEffect(() => {
     if (!st.ready) return;
-    const t = setTimeout(() => void syncDaily(dailyPlan(daily, loggedToday)), 600);
+    const t = setTimeout(() => void syncNotices('diario', dailyPlan(daily, loggedToday)), 600);
     return () => clearTimeout(t);
-  }, [st.ready, daily.enabled, daily.time, loggedToday, dayTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [st.ready, daily.enabled, daily.time, loggedToday, dayTick, perm]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Cartas com aviso no dia de abrir.
+  const letters = letterPlan(st.data.letters);
+  const letterKey = letters.map((l) => `${l.id}@${l.at.getTime()}`).join();
+  useEffect(() => {
+    if (!st.ready) return;
+    const t = setTimeout(() => void syncNotices('cartas', letters), 700);
+    return () => clearTimeout(t);
+  }, [st.ready, letterKey, perm]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Toques nos widgets: guarda a ação e só a executa com o app desbloqueado.
   const [widgetAction, setWidgetAction] = useState<string | null>(null);

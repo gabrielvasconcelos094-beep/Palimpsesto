@@ -162,6 +162,7 @@ interface PalimpsestoSecurityPlugin {
   biometricStatus(): Promise<{ available: boolean; reason?: string }>;
   authenticate(o: { title: string; subtitle?: string; cancel: string }): Promise<{ success: boolean; error?: string }>;
   setPrivacyScreen(o: { enabled: boolean }): Promise<void>;
+  openNotificationSettings(): Promise<void>;
 }
 const Security = registerPlugin<PalimpsestoSecurityPlugin>('PalimpsestoSecurity');
 
@@ -191,4 +192,10 @@ export async function biometricAuthenticate(): Promise<boolean> {
 export async function setPrivacyScreen(enabled: boolean) {
   if (!isNative()) return;
   await Security.setPrivacyScreen({ enabled }).catch(() => {});
+}
+
+/** Notificações deste app nas configurações do Android. false = não foi possível abrir. */
+export async function openNotificationSettings(): Promise<boolean> {
+  if (!isNative()) return false;
+  return Security.openNotificationSettings().then(() => true, () => false);
 }

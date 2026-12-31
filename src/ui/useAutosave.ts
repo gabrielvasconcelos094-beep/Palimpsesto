@@ -27,6 +27,7 @@ export function useAutosave<C extends CollectionName>(
   const dirty = useRef(false);
   const first = useRef(true);
   const cancelled = useRef(false);
+  const leaving = useRef(false);
   latest.current = draft;
   const optsRef = useRef(opts);
   optsRef.current = opts;
@@ -43,7 +44,8 @@ export function useAutosave<C extends CollectionName>(
     idRef.current = saved.id;
     dirty.current = false;
     setSavedAt(Date.now());
-    if (created) o.onCreated?.(saved.id);
+    // Saindo da tela, `onCreated` (que troca /nova por /<id>) traria a pessoa de volta ao rascunho.
+    if (created && !leaving.current) o.onCreated?.(saved.id);
     return saved.id;
   };
 
@@ -59,7 +61,13 @@ export function useAutosave<C extends CollectionName>(
   }, [draft]);
 
   // Ao sair do editor, grava o que estiver pendente.
-  useEffect(() => () => void saveNow(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    leaving.current = false;
+    return () => {
+      leaving.current = true;
+      saveNow();
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Impede gravações futuras (ex.: após excluir o item). */
   const cancel = () => {

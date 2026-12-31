@@ -6,6 +6,7 @@ import { removeWithUndo } from '../../app/undo';
 import { EVENT_CATEGORIES, type EventCategory, type LifeEvent } from '../../domain/schema';
 import { dayKey, plural } from '../../domain/util';
 import { AutoText, Field, fmtDate, Page, useConfirm } from '../../ui/components';
+import { PeopleField, PersonPicker } from '../map/PersonPicker';
 import { TagInput, TagList } from '../../ui/pickers';
 import { useAutosave } from '../../ui/useAutosave';
 import { DatePicker } from '../../ui/WhenPicker';
@@ -56,7 +57,7 @@ function EventEditor() {
   const paramId = route.parts[2];
   const existing = paramId !== 'novo' ? data.events.find((e) => e.id === paramId) : undefined;
   const [draft, setDraft] = useState<Draft>(() =>
-    existing ? { ...existing } : { title: '', description: '', date: route.query.get('dia') ?? dayKey(new Date()), endDate: null, category: 'outro', tags: [] },
+    existing ? { ...existing } : { title: '', description: '', date: route.query.get('dia') ?? dayKey(new Date()), endDate: null, category: 'outro', personIds: [], tags: [] },
   );
   const { ask, node } = useConfirm();
   // Abrir um acontecimento é consultar; editar pede "Editar" (1.17).
@@ -124,6 +125,7 @@ function EventEditor() {
                 <dd style={{ whiteSpace: 'pre-wrap' }}>{existing.description}</dd>
               </div>
             )}
+            <PeopleField ids={existing.personIds} />
             {existing.tags.length > 0 && (
               <div>
                 <dt>Marcadores</dt>
@@ -182,6 +184,9 @@ function EventEditor() {
         <DatePicker label="Até quando" optional value={draft.endDate} min={draft.date} onChange={(endDate) => set({ endDate: endDate && endDate < draft.date ? draft.date : endDate })} />
         <Field label="Descrição" optional>
           <AutoText value={draft.description} onChange={(description) => set({ description })} minRows={3} />
+        </Field>
+        <Field label="Pessoas" optional help="Quem fez parte. Os nomes ficam só aqui e no Círculo das Relações.">
+          <PersonPicker value={draft.personIds} onChange={(personIds) => set({ personIds })} />
         </Field>
         <Field label="Marcadores" optional>
           <TagInput value={draft.tags} onChange={(tags) => set({ tags })} />

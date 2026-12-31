@@ -1059,3 +1059,45 @@ pintura com 8 dias. Nenhuma tela rola para o lado em 320–393 px, inclusive com
 
 **Não verificado em aparelho:** o código de erro nativo na leitura (`OS-PLUG-FILE-0008`, com conferência
 por `readdir`), a detecção de compartilhamento cancelado e a entrega das notificações diárias.
+
+## 27. Versão 1.20 — lembretes que funcionam no celular, e conexões
+
+**O defeito.** O botão do lembrete diário não ligava no Android. O plugin de notificações é um Proxy que
+responde a qualquer propriedade, inclusive `then`; devolvido por uma função `async`, o JavaScript o trata
+como promessa e espera para sempre. Tudo em `platform/reminders.ts` passava por ali, então os lembretes
+de **consulta** também nunca funcionaram no celular, e "Apagar tudo" não terminava (os dados saíam, mas a
+tela não recarregava nem limpava os arquivos exportados). Agora o plugin é importado de forma estática e
+usado direto. Um teste proíbe importação dinâmica de plugins.
+
+**O segundo defeito, escondido atrás do primeiro.** O plugin agenda alarme exato por padrão; sem essa
+permissão, que o app não pede, cada agendamento abriria a tela "Alarmes e lembretes" do Android. Todos os
+avisos usam `isExactNotification: false`: podem atrasar.
+
+**Por que os testes não viram.** Rodavam no navegador, onde o caminho nativo nem é executado.
+`e2e/lib/native.mjs` simula o Android com a ponte real do Capacitor e o comportamento nativo que importa;
+`e2e/v120.mjs` falha se o defeito for reposto.
+
+**Avisos.**
+- Três canais (Consultas, Lembrete diário, Cartas), que o Android deixa silenciar em separado. Se a criação
+  falhar, usa-se o padrão: num canal inexistente o aviso é descartado em silêncio.
+- Só um toque da pessoa pede permissão; a sincronização ao abrir nunca pergunta. Sem permissão, a tela
+  explica e leva às configurações; ao voltar com ela concedida, tudo é agendado.
+- Cartas podem avisar às 9h do dia de abrir (`letters.remind`), com texto que não diz que é uma carta.
+- Faixas de ids: consultas abaixo de `DAILY_BASE`; diário até `LETTER_BASE`; cartas até 2^31.
+- Lembrete de medicação ficou de fora: um aviso que pode atrasar bastante não serve para dose.
+
+**Conexões.**
+- Pessoas também em experiências e acontecimentos (`personIds`), reunidas em "Vivido junto" na página da
+  pessoa. Como no humor, os nomes ficam fora da busca, dos widgets, do PDF e do CSV, e só entram no
+  Markdown se a pessoa marcar essa parte.
+- Releitura: o que se escreveu pode virar descoberta ou assunto da pauta, e volta depois como camada antiga.
+- A busca cobre consultas, pauta e medicamentos. O assunto criado a partir dos pensamentos difíceis fica
+  fora, como os próprios pensamentos.
+- Respostas do Mapa abrem para ler; editar pede "Editar", como no resto do app desde a 1.17.
+
+**Voltar de um rascunho novo.** Sair em menos de 0,6 s gravava o texto e trazia a pessoa de volta ao editor
+(`onCreated` rodava na saída). `useAutosave` não o chama mais ao desmontar.
+
+Os campos novos são opcionais, com valor padrão: o esquema continua o 7.
+
+**Não verificado em aparelho:** entrega real das notificações e o atraso em cada fabricante.

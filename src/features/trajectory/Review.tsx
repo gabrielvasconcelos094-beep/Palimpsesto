@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Feather, HeartHandshake, Lightbulb, Map as MapIcon } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Feather, HeartHandshake, Lightbulb, Map as MapIcon, MessagesSquare } from 'lucide-react';
 import { navigate, useRoute } from '../../app/router';
-import { useData } from '../../app/store';
+import { store, useData } from '../../app/store';
+import { toast } from '../../app/toast';
 import { buildReview, findReview, REVIEW_WORDS, shiftReview, type PeriodReview, type ReviewKind } from '../../domain/review';
 import { valenceLabel } from '../../domain/scales';
 import { fmtHours } from '../../domain/sleep';
@@ -252,6 +253,13 @@ function Reflection({ r, what }: { r: PeriodReview; what: string }) {
     transform: (prev, d) => ({ ...d, layers: withLayer(prev, d.text) }),
   });
   const saved = data.reviews.find((x) => x.id === auto.id.current);
+  const topic = draft.text.trim().slice(0, 2000);
+  const inAgenda = data.agenda.some((x) => !x.doneAt && x.text === topic);
+  const toAgenda = () => {
+    auto.saveNow();
+    store.upsert('agenda', { text: topic });
+    toast('Está na pauta da próxima consulta.');
+  };
   return (
     <Section title="Para lembrar">
       <AutoText
@@ -266,6 +274,22 @@ function Reflection({ r, what }: { r: PeriodReview; what: string }) {
       <p className="xs faint" style={{ margin: '8px 0 0' }}>
         Opcional e salvo automaticamente. Se você reescrever depois, a versão anterior fica guardada como camada.
       </p>
+      {draft.text.trim().length > 3 && (
+        <div className="row wrap" style={{ gap: 8, marginTop: 12 }}>
+          <button
+            className="btn secondary sm"
+            onClick={() => {
+              auto.saveNow();
+              navigate(`/mapa/descoberta/nova?texto=${encodeURIComponent(draft.text.trim())}`);
+            }}
+          >
+            <Lightbulb size={15} /> Guardar como descoberta
+          </button>
+          <button className="btn secondary sm" disabled={inAgenda} onClick={toAgenda}>
+            <MessagesSquare size={15} /> {inAgenda ? 'Está na pauta' : 'Levar para a consulta'}
+          </button>
+        </div>
+      )}
       <Layers layers={saved?.layers ?? []} />
     </Section>
   );

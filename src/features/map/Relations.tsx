@@ -631,9 +631,18 @@ function PersonView({ p }: { p: Person }) {
   const hist = historyOf(p);
   const linked = useMemo(() => data.moodEntries.filter((m) => m.personIds?.includes(p.id)).sort((a, b) => b.at.localeCompare(a.at)), [data.moodEntries, p.id]);
   const mood = moodByPerson(linked)[0];
+  const lived = useMemo(
+    () =>
+      [
+        ...data.experiences.filter((x) => x.personIds.includes(p.id)).map((x) => ({ id: x.id, day: x.at.slice(0, 10), title: x.title || 'Experiência', kind: 'Experiência', route: `/diario/experiencia/${x.id}` })),
+        ...data.events.filter((e) => e.personIds.includes(p.id)).map((e) => ({ id: e.id, day: e.date, title: e.title, kind: 'Acontecimento', route: `/diario/acontecimento/${e.id}` })),
+      ].sort((a, b) => b.day.localeCompare(a.day)),
+    [data.experiences, data.events, p.id],
+  );
+  const [allLived, setAllLived] = useState(false);
 
   const del = async () => {
-    if (await ask({ title: `Excluir ${p.name}?`, body: 'O histórico desta relação será excluído. Os registros de humor continuam, sem a marcação. Dá para desfazer logo em seguida.', confirm: 'Excluir', danger: true })) {
+    if (await ask({ title: `Excluir ${p.name}?`, body: 'O histórico desta relação será excluído. Os registros do Diário continuam, sem a marcação. Dá para desfazer logo em seguida.', confirm: 'Excluir', danger: true })) {
       removeWithUndo('people', p.id, 'Pessoa excluída.');
       goBack('/mapa?t=relacoes');
     }
@@ -743,6 +752,29 @@ function PersonView({ p }: { p: Person }) {
           </button>
         )}
 
+        {lived.length > 0 && (
+          <Section kicker="Vivido junto">
+            <div className="list">
+              {(allLived ? lived : lived.slice(0, 8)).map((x) => (
+                <button key={x.id} className="list-row" onClick={() => navigate(x.route)}>
+                  <div className="grow">
+                    <div className="title">{x.title}</div>
+                    <div className="meta">
+                      {x.kind} · {fmtDate(x.day, { withYear: true })}
+                    </div>
+                  </div>
+                  <ChevronRight className="chev" size={18} />
+                </button>
+              ))}
+            </div>
+            {!allLived && lived.length > 8 && (
+              <button className="btn ghost sm" style={{ marginTop: 6 }} onClick={() => setAllLived(true)}>
+                Ver todos ({lived.length})
+              </button>
+            )}
+          </Section>
+        )}
+
         <Section kicker="Nos seus registros de humor">
           {linked.length ? (
             <>
@@ -771,7 +803,7 @@ function PersonView({ p }: { p: Person }) {
             </>
           ) : (
             <p className="small muted" style={{ margin: 0 }}>
-              Ao registrar o humor, em “Pessoas”, marque {p.name} quando ela tiver a ver com o momento. Com o tempo, aparece aqui como foram esses registros.
+              Ao registrar o humor, em “Pessoas”, marque {p.name} quando tiver a ver com o momento. Com o tempo, aparece aqui como foram esses registros.
             </p>
           )}
         </Section>
@@ -897,55 +929,5 @@ function PersonEdit({ p, onDone }: { p: Person; onDone: () => void }) {
         </div>
       </div>
     </Page>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Pessoas no registro de humor                                        */
-/* ------------------------------------------------------------------ */
-
-/** Escolher pessoas num registro de humor; dá para acrescentar alguém pelo nome. */
-export function PersonPicker({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
-  const data = useData();
-  const [adding, setAdding] = useState(false);
-  const [name, setName] = useState('');
-  // Mais perto primeiro; fora do círculo e sem lugar no fim.
-  const list = [...data.people].sort((a, b) => {
-    const ra = stateAt(a);
-    const rb = stateAt(b);
-    return (ra ? RING_ORDER[ra.ring] : 4) - (rb ? RING_ORDER[rb.ring] : 4) || a.name.localeCompare(b.name, 'pt-BR');
-  });
-  const add = () => {
-    const n = name.trim();
-    if (!n) return;
-    const existing = data.people.find((p) => p.name.trim().toLocaleLowerCase('pt-BR') === n.toLocaleLowerCase('pt-BR'));
-    const p = existing ?? store.upsert('people', { name: n });
-    if (!value.includes(p.id)) onChange([...value, p.id]);
-    setName('');
-    setAdding(false);
-  };
-  return (
-    <div className="chips" role="group" aria-label="Pessoas">
-      {list.map((p) => {
-        const on = value.includes(p.id);
-        return (
-          <button key={p.id} className="chip" aria-pressed={on} onClick={() => onChange(on ? value.filter((x) => x !== p.id) : [...value, p.id])}>
-            {p.name}
-          </button>
-        );
-      })}
-      {adding ? (
-        <span className="row" style={{ gap: 6 }}>
-          <input className="input" style={{ width: 150, minHeight: 36 }} value={name} autoFocus maxLength={80} placeholder="Nome ou apelido" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} aria-label="Nome da pessoa" />
-          <button className="btn sm" disabled={!name.trim()} onClick={add}>
-            Acrescentar
-          </button>
-        </span>
-      ) : (
-        <button className="chip add" onClick={() => setAdding(true)}>
-          <Plus size={14} /> pessoa
-        </button>
-      )}
-    </div>
   );
 }

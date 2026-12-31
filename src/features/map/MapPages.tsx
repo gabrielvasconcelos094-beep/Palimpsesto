@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { EyeOff, MoreHorizontal, Plus, Star, Trash2 } from 'lucide-react';
+import { EyeOff, MoreHorizontal, Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import { goBack, navigate, setQuery, useRoute } from '../../app/router';
 import { store, useData } from '../../app/store';
 import { removeWithUndo } from '../../app/undo';
@@ -454,6 +454,9 @@ function QuestionEditor({ q }: { q: Question }) {
   const answer = data.answers.find((a) => a.questionId === q.id);
   const section = data.sections.find((s) => s.id === q.sectionId);
   const [draft, setDraft] = useState({ questionId: q.id, text: answer?.text ?? '', unfinished: answer?.unfinished ?? false });
+  // Abrir uma resposta é reler; editar pede "Editar", como no resto do app (1.17).
+  const [editing, setEditing] = useState(!answer?.text.trim());
+  const [startedNew] = useState(editing);
   const [editQ, setEditQ] = useState(false);
   const [qText, setQText] = useState(q.text);
   const { ask, node } = useConfirm();
@@ -470,6 +473,11 @@ function QuestionEditor({ q }: { q: Question }) {
       kicker={section?.title}
       actions={
         <>
+          {!editing && (
+            <button className="btn ghost sm" onClick={() => setEditing(true)}>
+              <Pencil size={15} /> Editar
+            </button>
+          )}
           <button
             className="icon-btn"
             aria-label={q.favorite ? 'Remover dos favoritos' : 'Favoritar'}
@@ -492,6 +500,19 @@ function QuestionEditor({ q }: { q: Question }) {
         </h1>
         {q.hint && <p className="page-sub">{q.hint}</p>}
       </header>
+      {!editing && answer ? (
+        <div className="stack lg">
+          <div className="card">
+            <p className="ink-text" style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
+              {answer.text}
+            </p>
+          </div>
+          <p className="xs faint" style={{ margin: 0 }}>
+            {answer.unfinished ? 'Em aberto · ' : ''}Escrita em {fmtDate(answer.updatedAt, { withYear: true })}
+          </p>
+          <Layers layers={answer.layers} />
+        </div>
+      ) : (
       <div className="stack lg">
         <AutoText writing value={draft.text} onChange={(text) => setDraft({ ...draft, text })} placeholder="Escreva no seu tempo. Fica salvo automaticamente." minRows={5} ariaLabel="Resposta" />
         <Toggle
@@ -508,12 +529,14 @@ function QuestionEditor({ q }: { q: Question }) {
           className="btn primary block"
           onClick={() => {
             auto.saveNow();
-            goBack(`/mapa/ficha/${q.sectionId}`);
+            if (startedNew || !draft.text.trim()) goBack(`/mapa/ficha/${q.sectionId}`);
+            else setEditing(false);
           }}
         >
           Concluir
         </button>
       </div>
+      )}
 
       <Sheet open={editQ} onClose={() => setEditQ(false)} title="Pergunta">
         <div className="stack lg">

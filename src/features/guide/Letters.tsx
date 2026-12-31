@@ -8,6 +8,7 @@ import type { Letter } from '../../domain/schema';
 import { dayKey } from '../../domain/util';
 import { AutoText, Empty, Field, fmtDate, Page, Toggle, useConfirm } from '../../ui/components';
 import { TagInput } from '../../ui/pickers';
+import { isBlocked, PermissionNeeded, requestNotifications, useNotificationPermission } from '../../ui/NotificationPermission';
 import { useAutosave } from '../../ui/useAutosave';
 
 export const isSealedNow = (l: Letter) => l.sealed && !!l.openAt && !l.openedAt && l.openAt.slice(0, 10) > dayKey(new Date());
@@ -83,7 +84,7 @@ function SealedLetter({ l }: { l: Letter }) {
       <div className="card" style={{ textAlign: 'center', padding: '32px 20px' }}>
         <Lock size={28} style={{ margin: '0 auto 12px' }} />
         <p className="h3">Lacrada até {fmtDate(l.openAt!, { withYear: true })}</p>
-        <p className="small muted">Escrita em {fmtDate(l.createdAt, { withYear: true })}. O conteúdo fica oculto até lá.</p>
+        <p className="small muted">Escrita em {fmtDate(l.createdAt, { withYear: true })}. O conteúdo fica oculto até lá.{l.remind ? ' Você será avisado(a) no dia.' : ''}</p>
         <button
           className="btn secondary"
           style={{ marginTop: 10 }}
@@ -110,7 +111,7 @@ function LetterEditor() {
   const [draft, setDraft] = useState<Draft>(() =>
     existing
       ? { ...existing }
-      : { title: '', body: '', openAt: null, sealed: false, openedAt: null, situationId: route.query.get('situacao'), tags: [] },
+      : { title: '', body: '', openAt: null, sealed: false, openedAt: null, remind: false, situationId: route.query.get('situacao'), tags: [] },
   );
   // Ao abrir uma carta cuja data chegou, marca como aberta.
   const [justOpened] = useState(() => {
@@ -121,6 +122,7 @@ function LetterEditor() {
     return false;
   });
   const [editing, setEditing] = useState(!existing || !existing.body);
+  const perm = useNotificationPermission();
   const { ask, node } = useConfirm();
   const auto = useAutosave('letters', draft, {
     initialId: existing?.id ?? null,
@@ -194,8 +196,13 @@ function LetterEditor() {
         {draft.openAt && (
           <div className="list">
             <Toggle label="Lacrar até a data" help="O conteúdo fica oculto até o dia escolhido." checked={draft.sealed} onChange={(sealed) => set({ sealed })} />
+            <Toggle label="Avisar no dia" help="De manhã, uma notificação sem dizer do que se trata." checked={draft.remind} onChange={(remind) => {
+              set({ remind });
+              if (remind) void requestNotifications();
+            }} />
           </div>
         )}
+        {draft.openAt && draft.remind && isBlocked(perm) && <PermissionNeeded />}
         <Field label="Para uma situação" optional>
           <select className="select" value={draft.situationId ?? ''} onChange={(e) => set({ situationId: e.target.value || null })}>
             <option value="">—</option>

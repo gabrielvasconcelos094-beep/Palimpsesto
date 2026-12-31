@@ -1,5 +1,12 @@
 /** Utilidades puras: ids, datas e marcadores. */
 
+/** Número estável de 31 bits a partir de um texto (FNV-1a). */
+export function hash32(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 1;
+}
+
 export function newId(): string {
   const c = (globalThis).crypto;
   if (c?.randomUUID) return c.randomUUID();

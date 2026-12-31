@@ -4,7 +4,7 @@
  * - nada de sequência, meta ou culpa por não registrar.
  */
 import type { AppData, DeviceSettings } from './schema';
-import { addDays, dayKey } from './util';
+import { addDays, dayKey, hash32 } from './util';
 import { monthRange } from './valence';
 
 export const BACKUP_MIN_NEW = 10;
@@ -69,6 +69,10 @@ export function reviewPrompt(data: AppData, device: Pick<DeviceSettings, 'dismis
 
 /** Identificadores reservados ao lembrete diário (os das consultas ficam abaixo disso). */
 export const DAILY_BASE = 2_000_000_000;
+/** Cartas: a partir daqui (até 2^31, o limite do Android). */
+export const LETTER_BASE = 2_010_000_000;
+/** Sem horário na carta, o aviso é de manhã. */
+export const LETTER_HOUR = 9;
 /** Agendado por duas semanas a cada abertura: sem abrir o app, ele para sozinho. */
 export const DAILY_AHEAD = 14;
 
@@ -82,4 +86,14 @@ export function dailyPlan(cfg: DeviceSettings['dailyReminder'], loggedToday: boo
     out.push({ id: DAILY_BASE + (Math.round(Date.UTC(at.getFullYear(), at.getMonth(), at.getDate()) / DAY) % 1000), at });
   }
   return out;
+}
+
+/** Cartas com aviso pedido e ainda não abertas, no dia de abrir. */
+export function letterPlan(letters: AppData['letters'], now = new Date()): Array<{ id: number; at: Date; letterId: string }> {
+  return letters.flatMap((l) => {
+    if (!l.remind || !l.openAt || l.openedAt) return [];
+    const [y, m, d] = l.openAt.slice(0, 10).split('-').map(Number);
+    const at = new Date(y, m - 1, d, LETTER_HOUR);
+    return at > now ? [{ id: LETTER_BASE + (hash32(l.id) % 100_000_000), at, letterId: l.id }] : [];
+  });
 }

@@ -24,7 +24,8 @@ import { fmtHours } from '../../domain/sleep';
 import { dayKey, plural } from '../../domain/util';
 import { fmtIndex } from '../../domain/valence';
 import { clearExportCache, deliverFile } from '../../platform/native';
-import { cancelReminder, notificationPermission, syncReminder } from '../../platform/reminders';
+import { cancelReminder, syncReminder } from '../../platform/reminders';
+import { isBlocked, PermissionNeeded, requestNotifications, useNotificationPermission } from '../../ui/NotificationPermission';
 import { CONSULT_SECTIONS } from '../../report/sections';
 import { useTrajPeriod } from '../../app/filters';
 import { AgendaItemRow } from './AgendaItemRow';
@@ -238,8 +239,7 @@ function AppointmentDetail({ a }: { a: Appointment }) {
   const [tab, setTab] = useState<'antes' | 'durante' | 'depois'>(
     a.status === 'done' || (a.status === 'scheduled' && a.date < today) ? 'depois' : a.status === 'scheduled' && a.date === today ? 'durante' : 'antes',
   );
-  const [perm, setPerm] = useState<string | null>(null);
-  const [nextAt, setNextAt] = useState<Date | null>(null);
+  const perm = useNotificationPermission();
   const patch = (p: Partial<Appointment>) => store.patch('appointments', a.id, p);
   const prev = lastDone(data.appointments, a.date, a.forWhom);
   const defaultFrom = prev?.date ?? dayKey(periodPreset('30d').from);
@@ -257,20 +257,12 @@ function AppointmentDetail({ a }: { a: Appointment }) {
 
   // O lembrete acompanha data, horário, antecedência, status e o texto.
   useEffect(() => {
-    let alive = true;
-    void syncReminder(a).then((at) => alive && setNextAt(at));
-    return () => {
-      alive = false;
-    };
-  }, [a.date, a.time, a.reminderMinutes, a.status, a.reminderShowsType, a.forWhom, a.professional]); // eslint-disable-line react-hooks/exhaustive-deps
+    void syncReminder(a);
+  }, [a.date, a.time, a.reminderMinutes, a.status, a.reminderShowsType, a.forWhom, a.professional, perm]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setReminder = async (minutes: number | null) => {
-    if (minutes != null) {
-      const p = await notificationPermission(true);
-      setPerm(p);
-      if (p === 'denied') toast('Sem permissão de notificações: ative nas configurações do Android para receber o lembrete.', 5000);
-    }
     patch({ reminderMinutes: minutes });
+    if (minutes != null) await requestNotifications(); // recusou: a escolha fica, com o aviso e o caminho para ligar
   };
 
   const markDone = async () => {
@@ -364,11 +356,12 @@ function AppointmentDetail({ a }: { a: Appointment }) {
             </div>
             {a.reminderMinutes != null && (
               <>
+                {isBlocked(perm) && <PermissionNeeded />}
                 <p className="xs muted" style={{ margin: 0 }}>
                   {rem && rem > new Date()
                     ? `Vai tocar ${fmtDate(dayKey(rem), { short: true })} às ${String(rem.getHours()).padStart(2, '0')}:${String(rem.getMinutes()).padStart(2, '0')}${a.time ? '' : ' (sem horário marcado: avisa às 8h)'}.`
                     : 'Esse horário já passou — escolha outra antecedência ou atualize a data.'}
-                  {perm === 'unsupported' || (perm === null && nextAt === null && rem && rem > new Date()) ? ' No navegador, o lembrete só funciona no aplicativo instalado.' : ''}
+                  {perm === 'unsupported' ? ' No navegador, o lembrete só funciona no aplicativo instalado.' : ''}
                 </p>
                 <Toggle
                   label="Mostrar na notificação que é uma consulta"

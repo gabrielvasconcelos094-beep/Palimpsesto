@@ -11,6 +11,7 @@ import { composeAt } from '../../domain/util';
 import { RecordMeta } from './MoodSheet';
 import { EmotionPicker, TagInput, TagList, ValenceMark, ValencePicker } from '../../ui/pickers';
 import { valenceLabel } from '../../domain/scales';
+import { PeopleField, PersonPicker } from '../map/PersonPicker';
 import { useAutosave } from '../../ui/useAutosave';
 import { PercentSlider } from '../../ui/PercentSlider';
 import { DISTORTION_LABELS } from '../../domain/scales';
@@ -40,6 +41,7 @@ export function ExperienceEditor() {
           whatHappened: '',
           feelingBefore: null,
           emotionIds: [],
+          personIds: [],
           whatIDid: '',
           whatHelped: '',
           whatWorsened: '',
@@ -241,6 +243,9 @@ export function ExperienceEditor() {
             <Sparkles size={16} /> Transformar o aprendizado em descoberta
           </button>
         )}
+        <Field label="Pessoas" optional help="Quem fez parte. Os nomes ficam só aqui e no Círculo das Relações.">
+          <PersonPicker value={draft.personIds} onChange={(personIds) => set({ personIds })} />
+        </Field>
         <Field label="Marcadores" optional help="Ajudam a reencontrar esta experiência em situações parecidas.">
           <TagInput value={draft.tags} onChange={(tags) => set({ tags })} />
         </Field>
@@ -472,6 +477,7 @@ function ExperienceView({ x }: { x: Experience }) {
         {feeling('Como fiquei depois', x.feelingAfter, x.intensityAfter)}
         {text('Em palavras', x.howIFeltAfter)}
         {text('O que aprendi', x.learned)}
+        <PeopleField ids={x.personIds} />
         {x.tags.length > 0 && (
           <div>
             <dt>Marcadores</dt>

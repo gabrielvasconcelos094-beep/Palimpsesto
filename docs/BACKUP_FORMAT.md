@@ -1,6 +1,6 @@
 # Formato de backup do Palimpsesto
 
-Versão do formato: **1** · Versão do esquema de dados: **7** (app 1.19.0)
+Versão do formato: **1** · Versão do esquema de dados: **7** (app 1.20.0)
 
 O backup é um arquivo JSON legível, gerado em **Ajustes → Seus dados → Exportar backup**.
 Ele contém *todos* os dados pessoais e as preferências visuais. Configurações específicas
@@ -81,7 +81,7 @@ Datas "de calendário" usam `YYYY-MM-DD`.
 |---|---|---|
 | `moodEntries` | Registros de humor: `at`, `timePrecision`, `valence` (−2…+2), `energy` (1…5 ou `null`), `emotionIds`, `indicators` (`anxiety`, `irritability`, `overload`, `loneliness`: 1…5), `tags` (contexto), `itemIds` (atividades), `personIds` (pessoas do Círculo; 1.17), `note` | `emotionIds → emotions`, `itemIds → repertoire`, `personIds → people` |
 | `emotions` | Emoções nativas (`builtIn`, ids `emo.*`) e personalizadas; `hidden`; guia pessoal (1.9): `signals`, `helps`, `worsens` | — |
-| `experiences` | Experiências (`at`, `timePrecision`): o que aconteceu, `feelingBefore`/`feelingAfter` (−2…+2), o que fez/ajudou/piorou, aprendizado, `tags`; registro de pensamentos (1.9): `intensityBefore`/`intensityAfter` e `beliefBefore`/`beliefAfter` (0–100 ou `null`), `thoughts`, `distortions`, `evidenceFor`, `evidenceAgainst`, `alternativeThought` | `situationId → situations` |
+| `experiences` | Experiências (`at`, `timePrecision`): o que aconteceu, `feelingBefore`/`feelingAfter` (−2…+2), o que fez/ajudou/piorou, aprendizado, `tags`; registro de pensamentos (1.9): `intensityBefore`/`intensityAfter` e `beliefBefore`/`beliefAfter` (0–100 ou `null`), `thoughts`, `distortions`, `evidenceFor`, `evidenceAgainst`, `alternativeThought` `personIds` (pessoas do Círculo; opcional, 1.20). | `situationId → situations`, `personIds → people` |
 | `repertoire` | Itens do repertório: `kind` = `resource` (faz bem), `strategy`, `activity` (atividade), `drain` (desgasta); categoria, circunstâncias, efeito, frequência percebida (1…4) | — |
 | `uses` | Cada uso de um item (`at`, `timePrecision`), com `outcome` (`worked`, `partial`, `didnt`, `worse`, `unknown`) e `tags` de contexto | `itemId → repertoire`, `experienceId → experiences` |
 | `sections` | Fichas do Mapa (nativas `sec.*` e criadas) | — |
@@ -90,8 +90,8 @@ Datas "de calendário" usam `YYYY-MM-DD`.
 | `notes` | Anotações livres das fichas, com `layers` | `sectionId → sections` |
 | `discoveries` | Descobertas: `confidence` (`hypothesis`, `recurring`, `consolidated`), `status` (`active`, `superseded`), `revisions` (estados anteriores, com `note` explicando a mudança), `origin` | `sectionId`, `experienceIds`, `moodEntryIds`, `eventIds` |
 | `situations` | Situações especiais: datas opcionais, `tags`, `checklist`, itens fixados | `itemIds`, `discoveryIds`, `questionIds`, `noteIds`, `letterIds` |
-| `letters` | Cartas: `openAt`, `sealed`, `openedAt` | `situationId → situations` |
-| `events` | Acontecimentos da linha do tempo: `title`, `description`, `date`, `endDate` (opcional), `category` (`viagem`, `trabalho`, `relacoes`, `conflito`, `conquista`, `projeto`, `rotina`, `inicio`, `encerramento`, `saude`, `medicacao` (desde a 1.6), `outro`), `tags` | — |
+| `letters` | Cartas: `openAt`, `sealed`, `openedAt`, `remind` (avisar no dia; 1.20) | `situationId → situations` |
+| `events` | Acontecimentos da linha do tempo: `title`, `description`, `date`, `endDate` (opcional), `category` (`viagem`, `trabalho`, `relacoes`, `conflito`, `conquista`, `projeto`, `rotina`, `inicio`, `encerramento`, `saude`, `medicacao` (desde a 1.6), `outro`), `tags` `personIds` (pessoas do Círculo; opcional, 1.20). | `personIds → people` |
 | `sleepLogs` | Sono (esquema 3): **no máximo uma noite por data**. `date` = manhã em que a noite terminou; `hours` (0–24 ou `null`), `quality` (1–5 ou `null`), `troubles` (`onset`, `awakenings`, `early`, `nightmares`), `factors` (o que pode ter atrapalhado, 1.9), `note` | — |
 | `appointments` | Consultas (1.8): `date`, `time`, `forWhom` (`psiquiatria`, `psicologia`, `outro`), `professionalGender` (`f`, `m` ou `null`; 1.10), `professional`, `place`, `status` (`scheduled`, `done`, `canceled`), `reminderMinutes` (ou `null`), `reminderShowsType`, antes: `sinceLast`, `questions`, `requests` (`receita`, `atestado`, `exames`, `relatorio`, `outro`); depois: `observations`, `agreements` | — |
 | `medications` | Medicamentos (1.8; esquema 4): `name`, `purpose`, `prescriber`, `startDate` (data aproximada — `AAAA-MM-DD`, `AAAA-MM` ou `AAAA` — ou `null` = não se lembra), `endDate` (data aproximada; `null` = em uso, ou parou sem lembrar quando), `endUnknown` (`true` = parou, data desconhecida), `stopReason` (`efeitos`, `sem_efeito`, `melhora`, `troca`, `custo`, `outro`, `nao_lembra`; `null` = não informado), `stopNote` (observações sobre a interrupção), `doses` (histórico: `date` aproximada ou `null`, `dose`, `doseUnknown`, `schedule`, `note`; a primeira é a inicial, a última a atual), `notes` (observações datadas) | — |

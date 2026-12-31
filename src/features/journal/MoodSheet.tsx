@@ -10,7 +10,7 @@ import { composeAt, dayKey } from '../../domain/util';
 import { Field, AutoText, Sheet, fmtDate, useConfirm } from '../../ui/components';
 import { ActivityPicker, ContextPicker, EmotionPicker, EnergyBars, EnergyPicker, LevelPicker, TagList, ValenceMark, ValencePicker } from '../../ui/pickers';
 import { timeLabel } from './Journal';
-import { PersonPicker } from '../map/Relations';
+import { PersonPicker } from '../map/PersonPicker';
 import { nowWhen, WhenPicker } from '../../ui/WhenPicker';
 import { nightLabel, sleepOf, SleepFields, type SleepValue } from '../../ui/SleepFields';
 

@@ -61,7 +61,7 @@ export function SearchPage() {
           autoFocus
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Palavras, emoções, atividades, pessoas…"
+          placeholder="Palavras, emoções, atividades, consultas…"
           aria-label="Buscar em todo o Palimpsesto"
           style={{ paddingLeft: 38 }}
         />
@@ -80,11 +80,11 @@ export function SearchPage() {
           </button>
         ))}
       </div>
-      {period !== 'all' && <p className="xs faint">Com período, só aparecem itens datados (registros, experiências, acontecimentos, descobertas, situações).</p>}
+      {period !== 'all' && <p className="xs faint">Com período, só aparecem itens datados (registros, experiências, acontecimentos, descobertas, situações, consultas).</p>}
 
       {words.length === 0 ? (
         <p className="small muted" style={{ marginTop: 20 }}>
-          A busca percorre todo o aplicativo, neste aparelho: diário, acontecimentos, descobertas, respostas e anotações do Mapa, repertório, situações e cartas (exceto as lacradas).
+          A busca percorre todo o aplicativo, neste aparelho: diário, acontecimentos, descobertas, respostas e anotações do Mapa, repertório, situações, consultas, pauta, medicamentos e cartas (exceto as lacradas). Os nomes do Círculo das Relações e os registros de pensamentos difíceis ficam de fora.
         </p>
       ) : hits.length === 0 ? (
         <p className="small muted" style={{ marginTop: 20 }}>

@@ -3,11 +3,12 @@
  * palavras digitadas precisam aparecer (em qualquer campo do registro).
  */
 import type { AppData } from './schema';
+import { apptTitle } from './care';
 import { valenceLabel } from './scales';
 import { fold, isRetroSafe } from './searchUtil';
 import { plural } from './util';
 
-export type SearchKind = 'mood' | 'experience' | 'event' | 'discovery' | 'answer' | 'note' | 'item' | 'letter' | 'situation' | 'emotion' | 'review';
+export type SearchKind = 'mood' | 'experience' | 'event' | 'discovery' | 'answer' | 'note' | 'item' | 'letter' | 'situation' | 'emotion' | 'review' | 'appointment' | 'agenda' | 'medication';
 
 export const SEARCH_KIND_LABELS: Record<SearchKind, string> = {
   mood: 'Humor',
@@ -21,6 +22,9 @@ export const SEARCH_KIND_LABELS: Record<SearchKind, string> = {
   situation: 'Situações',
   emotion: 'Emoções',
   review: 'Releituras',
+  appointment: 'Consultas',
+  agenda: 'Pauta',
+  medication: 'Medicamentos',
 };
 
 export interface SearchHit {
@@ -134,6 +138,30 @@ export function searchAll(data: AppData, query: string, opts: SearchOptions = {}
         { id: r.id, title: r.kind === 'month' ? `Releitura de ${r.start.slice(5, 7)}/${r.start.slice(0, 4)}` : `Releitura da semana de ${r.start.slice(8)}/${r.start.slice(5, 7)}`, snippet: snippet(r.text, words), day: r.start, route: `/trajetoria/releitura?k=${r.kind}&d=${r.start}` },
         [r.text, ...r.layers.map((l) => l.text), 'releitura'],
       );
+  for (const a of data.appointments)
+    consider(
+      'appointment',
+      { id: a.id, title: apptTitle(a), snippet: snippet([a.observations, a.agreements, a.sinceLast, a.questions].filter((x) => x.trim()).join(' — ') || a.place, words), day: a.date, route: `/guia/consulta/${a.id}` },
+      ['consulta', apptTitle(a), a.place, a.sinceLast, a.questions, a.observations, a.agreements],
+    );
+  // O assunto que o app cria a partir dos pensamentos difíceis fica fora, como os próprios pensamentos.
+  for (const x of data.agenda)
+    if (x.source !== 'thoughts')
+      consider(
+        'agenda',
+        { id: x.id, title: x.text.length > 90 ? `${x.text.slice(0, 89)}…` : x.text, snippet: snippet(x.outcome, words), day: x.doneAt, route: x.appointmentId ? `/guia/consulta/${x.appointmentId}` : '/guia?t=acompanhamento&ir=pauta' },
+        [x.text, x.outcome],
+        x.text,
+      );
+  for (const m of data.medications)
+    consider('medication', { id: m.id, title: m.name, snippet: snippet([m.purpose, ...m.notes.map((n) => n.text), m.stopNote].filter((t) => t.trim()).join(' — '), words), day: null, route: `/guia/remedio/${m.id}` }, [
+      m.name,
+      m.purpose,
+      m.prescriber,
+      m.stopNote,
+      ...m.notes.map((n) => n.text),
+      ...m.doses.map((d) => `${d.dose} ${d.note}`),
+    ]);
   for (const e of data.emotions) {
     const n = data.moodEntries.filter((m) => m.emotionIds.includes(e.id)).length;
     consider('emotion', { id: e.id, title: e.label, snippet: `${plural(n, 'registro', 'registros')} de humor com esta emoção`, day: null, route: `/guia/emocao/${e.id}` }, [e.label, e.signals, e.helps, e.worsens]);
